@@ -10,7 +10,7 @@
 - `tests/`：对 V1.0 档案数值、POE 公式与 URDF 等价性的回归测试
 - `Phase8_Workspace_Analysis/`、`Phase9_Arm_Retargeting/`：工作空间/奇异性/抓取路径，以及摄像头人体手臂 → 五轴姿态模仿 J1–J5 与实时链路
 
-> **文档状态（2026-12-22）：** 当前权威记录是 `records/五轴机械臂_工程数据与进度总记录_v1.5.docx`（v1.4 为历史原档）。`docs/link_partition.md` 与 `docs/path_planning_readiness.md` 已标注为**历史文档**——其中“暂停导出 Link STL / 尚不能做 MoveIt2 规划”的描述已被后续工作取代，其 Link 划分与缺口清单仍可参考。核心测试数为 **33 项**（见下文“测试”，2026-12-22 加入关节限位配置源后）；Phase 9 另有 **68 项**回归测试（含 RT-01…RT-07、RT-09 健壮性回归与 RT-11 公共库）。
+> **文档状态（2026-12-22）：** 当前权威记录是 `records/五轴机械臂_工程数据与进度总记录_v1.5.docx`（v1.4 为历史原档）。`docs/link_partition.md` 与 `docs/path_planning_readiness.md` 已标注为**历史文档**——其中“暂停导出 Link STL / 尚不能做 MoveIt2 规划”的描述已被后续工作取代，其 Link 划分与缺口清单仍可参考。核心测试数为 **33 项**（见下文“测试”，2026-12-22 加入关节限位配置源后）；Phase 9 另有 **76 项**回归测试（含 RT-01…RT-11 实时链路、健壮性回归与公共库）。
 
 ## 目录结构
 
