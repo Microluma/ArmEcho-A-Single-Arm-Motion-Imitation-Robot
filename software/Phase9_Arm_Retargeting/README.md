@@ -13,7 +13,7 @@
 
 2026-12-21 已按本流程用本机录像从原始视频完整复跑一次（提取 → 分析 → MoveIt 校验 → RViz 回放录制）：当时的位置跟随产物归档在 `assets/local_validation_01_gate/position_follow/`；同一会话按默认映射（姿态模仿 J1–J5）重跑的产物在 `assets/local_validation_01_gate/` 根目录，说明见其中的 `report.md`，回放视频 `rviz_local_validation.mp4`。
 
-回归测试（完整计数与分组见下文与 `software/README.md`；本地素材齐全时全部通过，公开仓库/CI 仅个别依赖本机忽略素材的用例跳过）：
+回归测试（共 45 项：门限/尺寸对照 6、前臂滚转/滤波 9、One-Euro 滤波 5、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4；本地素材齐全时 44 passed, 1 skipped，公开仓库/CI 干净检出无忽略素材时 43 passed, 2 skipped）：
 
 ```bash
 cd software
