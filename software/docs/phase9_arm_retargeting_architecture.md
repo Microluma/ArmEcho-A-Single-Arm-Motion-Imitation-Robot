@@ -1,6 +1,6 @@
 # Phase 9 摄像头人体手臂运动学与五轴动作映射架构
 
-> 历史设计记录（首版位置映射）。2026-12-21 起默认映射已改为姿态模仿 J1–J5，见 `Phase9_Arm_Retargeting/README.md` 与 `assets/local_validation_01_gate/report.md`；本文保留首版架构与位置映射的推导。
+> 历史设计记录（首版位置映射）。2026-12-21 起默认映射已改为姿态模仿 J1–J5，见 `Phase9_Arm_Retargeting/README.md` 与 `assets/local_validation_01_gate/report.md`；本文保留首版架构与位置映射的推导。2026-12-22 的当前实现、实时优化进度（RT-01…RT-07、RT-11）与文档同步见文末“当前实现（2026-12-22）”和 `docs/phase9_realtime_optimization_backlog.md`。
 
 本阶段建立单人、单臂的动作重定向链路。输入为带时间戳的摄像头观测，输出为 ROS 2 Jazzy 中的 RViz 虚拟关节状态。第一版用录制数据复现误差，再切换到摄像头在线预览。机器人沿用已有 POE、URDF、虎口 TCP、简化碰撞体和 MoveIt V1.5 临时限位。
 
@@ -79,9 +79,29 @@ flowchart LR
 
 最小可交付成果是一条可以重复运行的 **人体关键点录制 → 标定与位置重定向 → RViz 同步回放** 链路，以及一份记录映射误差和失效行为的验收结果。这一阶段的设计范围是无器械的手臂动作和隔离仿真。
 
+## 当前实现（2026-12-22）
+
+首版的位置映射仍保留为 `validate_local_position.py --mapping position`；默认链路已改为姿态模仿 J1–J5 与实时状态机：
+
+| 模块 | 职责 | 状态 |
+|---|---|---|
+| `scripts/pose_gate.py` | 躯干 0.30 s 短时缓存、腕点遮挡门限与连续两帧恢复 | 默认门限 |
+| `scripts/posture_follow_preview.py` | 批量姿态解算：J1–J4 方向拟合、J5 前臂滚转（One-Euro 默认，3 Hz 低通为 `--roll-filter lowpass`） | 离线基准 |
+| `scripts/realtime_engine.py` | 逐帧 `PostureEngine`（RT-01）与可选速度前馈延迟补偿（RT-07，默认关闭） | 归档逐帧一致 |
+| `scripts/online_safety.py` | 纯 Python 安全层（RT-04）：限位、±400°/s 步长窗、碰撞净空代理、任务雅可比条件数、工作空间体素 | 在线默认启用 |
+| `scripts/realtime_node.py`、`vision_stream.py`、`latest_mailbox.py` | 在线采集、MediaPipe 推理线程、最新帧队列与 `/phase9/realtime/*` 发布（RT-03） | 已完成 |
+| `scripts/realtime_bench.py`、`evaluate_latency_compensation.py`、`evaluate_roll_filter.py`、`simulate_joint_limits.py`、`validate_online_safety.py` | 离线评估入口（RT-02/05/06/07） | 公共逻辑在 `scripts/phase9_lib/` |
+| `scripts/phase9_lib/` | RT-11 收拢的归档读取、限位配置、指标与安全回放公共库 | 脚本保留原 CLI 与输出 |
+
+- 关节限位与安全余量统一由 `software/config/limits.yaml` 读取（`geometric` / `simulation` 档）；关节速度/加速度限由 `software/config/joint_dynamics.yaml` 与 `arm5dof.dynamics` 提供（RT-06，假设值待实测）。
+- 进度：RT-01…RT-07 已完成（详见 `docs/phase9_realtime_optimization_backlog.md` 进度记录），RT-11 完成脚本收拢与文档同步；RT-08（感知输入延迟-精度选型）、RT-09（最坏情况素材回归）、RT-10（轻量可视化与渲染延迟）待做。
+- 回归测试：`cd software && source /opt/ros/jazzy/setup.bash && /usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests`（Phase 9 共 64 项；不 source 时缺 `rclpy` 的流程基准计时用例自动跳过；核心 `tests/` 33 项）。脚本重构与迁移表见 `docs/phase9_script_consolidation.md`。
+
 ## 项目参考
 
 - [现有 POE 和空间雅可比](../arm5dof/poe.py)
 - [现有五维 TCP 逆解](../arm5dof/ik.py)
 - [Phase 8 模型、工作空间与任务雅可比](../Phase8_Workspace_Analysis/report/Phase8_Analysis_Report.md)
 - [现有 MoveIt 2 转场与 RViz 回放](../Phase8_Workspace_Analysis/report/8.10_零位转场仿真.md)
+- [Phase 9 实时优化清单与进度](phase9_realtime_optimization_backlog.md)
+- [Phase 9 脚本收拢与公共库](phase9_script_consolidation.md)

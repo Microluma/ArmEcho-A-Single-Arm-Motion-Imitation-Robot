@@ -7,9 +7,9 @@
 - `ros2_ws/src/arm5dof_description/`：ROS 2 Jazzy 兼容的描述包、URDF、RViz 配置和启动文件
 - `ros2_ws/src/arm5dof_moveit_config/`：MoveIt 2 离线配置（`audit` / `simulation` 两套 ACM）
 - `tests/`：对 V1.0 档案数值、POE 公式与 URDF 等价性的回归测试
-- `Phase8_Workspace_Analysis/`、`Phase9_Arm_Retargeting/`：工作空间/奇异性/抓取路径，以及摄像头人体手臂 → TCP 位置跟随
+- `Phase8_Workspace_Analysis/`、`Phase9_Arm_Retargeting/`：工作空间/奇异性/抓取路径，以及摄像头人体手臂 → 五轴姿态模仿 J1–J5 与实时链路
 
-> **文档状态（2026-12-21）：** 当前权威记录是 `records/五轴机械臂_工程数据与进度总记录_v1.5.docx`（v1.4 为历史原档）。`docs/link_partition.md` 与 `docs/path_planning_readiness.md` 已标注为**历史文档**——其中“暂停导出 Link STL / 尚不能做 MoveIt2 规划”的描述已被后续工作取代，其 Link 划分与缺口清单仍可参考。测试数为 **33 项**（见下文“测试”，2026-12-22 加入关节限位配置源后）。
+> **文档状态（2026-12-22）：** 当前权威记录是 `records/五轴机械臂_工程数据与进度总记录_v1.5.docx`（v1.4 为历史原档）。`docs/link_partition.md` 与 `docs/path_planning_readiness.md` 已标注为**历史文档**——其中“暂停导出 Link STL / 尚不能做 MoveIt2 规划”的描述已被后续工作取代，其 Link 划分与缺口清单仍可参考。核心测试数为 **33 项**（见下文“测试”，2026-12-22 加入关节限位配置源后）；Phase 9 另有 **64 项**回归测试（含 RT-01…RT-07 与 RT-11 公共库）。
 
 ## 目录结构
 
@@ -37,9 +37,9 @@ software/
 │  └─ cli.py                         python -m arm5dof 命令
 ├─ tools/generate_urdf.py            YAML → URDF
 ├─ tools/generate_collision_meshes.py  简化碰撞网格（需要 VTK）
-├─ tests/                            33 个回归测试（见“测试”）
+├─ tests/                            核心 33 个回归测试（见“测试”）
 ├─ Phase8_Workspace_Analysis/        工作空间、奇异性、抓取路径仿真
-├─ Phase9_Arm_Retargeting/           摄像头人体手臂 → 五轴位置跟随
+├─ Phase9_Arm_Retargeting/           摄像头人体手臂 → 五轴姿态模仿 J1–J5 / 实时链路
 └─ ros2_ws/
    └─ src/
       ├─ arm5dof_description/
@@ -278,6 +278,7 @@ ros2 run arm5dof_moveit_config plan_simulation --cue reset
 
 - `Phase8_Workspace_Analysis/`：工作空间、无自碰撞空间、工具方向、奇异位形、可操作度、抓取路径与零位转场。报告在 `Phase8_Workspace_Analysis/report/`（总报告 `Phase8_Analysis_Report.md`）。
 - `Phase9_Arm_Retargeting/`：MediaPipe 人体手臂关键点 → 默认**姿态模仿 J1–J5**（J1–J4 跟随上臂 / 前臂方向，J5 跟随前臂滚转；`validate_local_position.py --mapping posture`）→ MoveIt 状态检查 → RViz 回放；旧的位置跟随（0.30 倍腕位移 → TCP）用 `--mapping position`。跟踪层含躯干短时缓存（0.30 s / 15°）与腕点遮挡门限（`scripts/pose_gate.py`）。本机会话相似度 S_arm 99.985% / S_full 99.48%（`assets/local_validation_01_gate/report.md`，旧基线在 `position_follow/`、4 关节原型在 `posture_follow/`）。入口见 `Phase9_Arm_Retargeting/README.md` 与各 `*_report.md`。
+- Phase 9 实时优化进度（`docs/phase9_realtime_optimization_backlog.md`）：RT-01 增量引擎、RT-02 节拍台架、RT-03 在线采集/推理线程、RT-04 在线安全检查、RT-05 J5 One-Euro 默认（旧 3 Hz 低通保留为 `--roll-filter lowpass`）、RT-06 关节动力学限与跟踪仿真（`config/joint_dynamics.yaml`）、RT-07 延迟补偿默认关闭（`--predict-s`）均已完成；RT-11 脚本收拢与文档同步已完成，公共库在 `scripts/phase9_lib/`，说明与迁移表见 `docs/phase9_script_consolidation.md`；RT-08（感知输入选型）、RT-09（最坏情况素材回归）、RT-10（轻量可视化与渲染延迟）待做。
 
 ## 后续软件工程路线
 
@@ -292,8 +293,9 @@ ros2 run arm5dof_moveit_config plan_simulation --cue reset
 ```bash
 cd software
 # 核心测试需要 urdf_parser_py：加载 ROS 2 Jazzy，或先执行 pip install -e ".[test]"
+# 两套测试都建议先 source ROS：Phase 9 的流程基准计时用例需要 rclpy，不 source 时自动跳过
 source /opt/ros/jazzy/setup.bash
-/usr/bin/python3 -m pytest -q -rs          # 24 passed
+/usr/bin/python3 -m pytest -q -rs          # 33 passed
 ```
 
 未加载 ROS 时的等价路径：`cd software && python3 -m pip install -e ".[test]" && python3 -m pytest -q -rs`（CI 即走 PyPI 的 `test` extra，预期同为 `33 passed`）。如果既未加载 ROS 也未安装 `urdf_parser_py`，结果为 `27 passed, 1 skipped`（详见下方依赖说明）。
@@ -315,7 +317,7 @@ source /opt/ros/jazzy/setup.bash
 - 测试依赖在 `pyproject.toml` 的 `test` extra：`pytest>=7`、`scipy>=1.10`、`urdf_parser_py`。安装：`pip install -e ".[test]"`。
 - `tests/test_urdf.py` 在模块级执行 `pytest.importorskip("urdf_parser_py")`：**缺该包时整个文件计为 1 个 skip**，不会报错。因此未安装 `urdf_parser_py` 时结果应为 `27 passed, 1 skipped`；加载 ROS 2 Jazzy（`urdf_parser_py` 随 `PYTHONPATH` 可用）或 `pip install -e ".[test]"` 安装齐全后为 `33 passed`。
 - 2026-12-22 本机（系统 Python，缺 `urdf_parser_py`）复核：`27 passed, 1 skipped`；在已 `source /opt/ros/jazzy/setup.bash` 的终端里，`urdf_parser_py` 会随 ROS 进入 `PYTHONPATH`，此时为 `33 passed`。
-- Phase 9 的回归测试单列，不计入上面的 33 项：`/usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests`，共 60 项（门限对照 6 + 前臂滚转/滤波 9 + One-Euro 5 + 限位配置 2 + 门限敏感度 2 + 流程基准 3 + 在线安全 5 + 实时引擎 4 + 实时节点 5 + 节拍回放 4 + 关节动力学 6 + 延迟补偿 5 + 健壮性回归 4）。本地素材齐全时 59 passed, 1 skipped（缺 rclpy 时基准用例跳过）；干净检出无忽略素材时 58 passed, 2 skipped。
+- Phase 9 的回归测试单列，不计入上面的 33 项：`/usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests`，共 68 项（公共库 8 + 门限对照 6 + 前臂滚转/滤波 14 + 限位配置 2 + 门限敏感度 2 + 流程基准 3 + 在线安全 5 + 实时引擎 4 + 实时节点 5 + 节拍回放 4 + 关节动力学 6 + 延迟补偿 5 + 健壮性回归 4）。已 `source /opt/ros/jazzy/setup.bash` 且本地忽略素材齐全时 68 passed；不 source 时缺 `rclpy`，为 67 passed, 1 skipped；干净检出无 `local_validation_01` 忽略素材时再跳过 1 项门限对照（已 source 为 67 passed, 1 skipped；未 source 为 66 passed, 2 skipped）。两套合并的本机实测：已 source + 素材齐全 101 passed（33 + 68）；未 source + 素材齐全 94 passed, 2 skipped。详见 `docs/phase9_script_consolidation.md` 第 5 节。
 
 测试覆盖：
 
@@ -336,4 +338,4 @@ source /opt/ros/jazzy/setup.bash
 - `joint_direction_sign`、零位偏移、限位、速度、力矩等都需要在实机组装后校准。
 - 虎口 `tcp` 姿态沿用腕部 `tool0`，尚未结合拳头几何单独标定。
 - 简化碰撞网格用于早期几何检查。正式规划前仍需核对相邻关节接口与真实机械限位。
-- Phase 8/9 的数值前提需区分两条路径：旧位置跟随（`--mapping position`）使用 0.30 倍腕位移缩放、50°/s 单步上限与 MoveIt simulation 临时限位；默认姿态模仿（J1–J5）使用几何预扫边界减 3° 的硬编码限位（`posture_follow_preview.py` 的 `GEOMETRIC_LIMITS_DEG`，源自 `docs/geometry_limit_prescan.md`，非实测）与 400°/s 步长窗上限。均属模型/离线假设，实物标定后需要重新确定。
+- Phase 8/9 的数值前提需区分两条路径：旧位置跟随（`--mapping position`）使用 0.30 倍腕位移缩放、50°/s 单步上限与 MoveIt simulation 临时限位（`config/limits.yaml` 的 `simulation` 档减安全余量）；默认姿态模仿（J1–J5）使用 `config/limits.yaml` 的 `geometric` 档（CAD 几何预扫边界减 3° 工程余量，源自 `docs/geometry_limit_prescan.md`，非实测）与 400°/s 步长窗上限。均属模型/离线假设，实物标定后需要重新确定。

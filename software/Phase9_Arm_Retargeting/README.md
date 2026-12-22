@@ -13,12 +13,17 @@
 
 2026-12-21 已按本流程用本机录像从原始视频完整复跑一次（提取 → 分析 → MoveIt 校验 → RViz 回放录制）：当时的位置跟随产物归档在 `assets/local_validation_01_gate/position_follow/`；同一会话按默认映射（姿态模仿 J1–J5）重跑的产物在 `assets/local_validation_01_gate/` 根目录，说明见其中的 `report.md`，回放视频 `rviz_local_validation.mp4`。
 
-回归测试（共 60 项：门限/尺寸对照 6、前臂滚转/滤波 9、One-Euro 滤波 5、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4、关节动力学 6、延迟补偿 5、健壮性回归 4；本地素材齐全时 59 passed, 1 skipped，公开仓库/CI 干净检出无忽略素材时 58 passed, 2 skipped）：
+回归测试（共 68 项，2026-12-22 RT-11 收拢后：公共库 8、门限对照 6、前臂滚转/滤波 14、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4、关节动力学 6、延迟补偿 5、健壮性回归 4）。本机 `source /opt/ros/jazzy/setup.bash` 且本地忽略素材齐全时 68 passed；不 source 时 `rclpy` 缺席，流程基准计时用例自动跳过，为 67 passed, 1 skipped；干净检出无 `local_validation_01` 忽略素材时再跳过 1 项门限对照（已 source 67 passed, 1 skipped；未 source 66 passed, 2 skipped）。核心与 Phase 9 两套合并结果见 `docs/phase9_script_consolidation.md` 第 5 节：
 
 ```bash
 cd software
+source /opt/ros/jazzy/setup.bash   # 提供 rclpy（流程基准计时用例）；不 source 时该用例跳过
 /usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests
 ```
+
+## 离线评估脚本与公共库（RT-11）
+
+重复的归档读取、关节限位配置、角度/时移滞后指标、步长窗与安全回放已收进 `scripts/phase9_lib/`（`archive.py`、`limits.py`、`metrics.py`、`safety.py`），离线分析脚本只保留 CLI 与评估入口，原命令、参数与输出文件格式不变；仅 `scan_gate_sensitivity.py` 新增可选 `--roll-filter`（默认 `lowpass` 复现归档 3 Hz 基线，`one_euro` 为当前默认）。公共模块清单、命令迁移表与复跑归档对照记录见 [Phase 9 脚本收拢说明](../docs/phase9_script_consolidation.md)。
 
 ## 默认映射：姿态模仿 J1–J5（2026-12-21 起）
 
