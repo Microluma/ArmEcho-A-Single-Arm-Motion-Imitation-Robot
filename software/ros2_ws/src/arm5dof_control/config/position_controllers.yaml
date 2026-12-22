@@ -1,0 +1,21 @@
+# Simple chain: ForwardCommandController on position interfaces.
+# Used by mock_control.launch.py with controller:=forward_position.
+controller_manager:
+  ros__parameters:
+    update_rate: 100  # Hz
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    position_controller:
+      type: forward_command_controller/ForwardCommandController
+
+joint_state_broadcaster:
+  ros__parameters:
+    joints: [J1, J2, J3, J4, J5]
+    interfaces: [position, velocity]
+
+position_controller:
+  ros__parameters:
+    joints: [J1, J2, J3, J4, J5]
+    interface_name: position
