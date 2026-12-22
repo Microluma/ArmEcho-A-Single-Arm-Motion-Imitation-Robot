@@ -243,6 +243,12 @@ def run_node(stream, *, out=None, no_ros=True, max_frames=None, namespace=DEFAUL
                          "tau_s": engine.predict_tau_s,
                          "max_lead_deg": engine.predict_max_lead_deg,
                          "enabled": engine.predict_s > 0.0},
+        "retargeting": {"side": engine.side, "mirror": engine.mirror,
+                        "front_flip": engine.front_flip, "elbow_branch": engine.elbow_branch,
+                        "neutral_frames": engine.neutral_frames,
+                        "calibrate_j5_zero": engine.calibrate_j5_zero,
+                        "wrist_gate": engine.gate.wrist_gate,
+                        "j5_reference_deg": float(engine._j5_reference)},
         "image_scale": None if engine.image_scale is None
         else [float(x) for x in engine.image_scale],
         "safety": {
@@ -318,9 +324,32 @@ def main():
                         help="EMA time constant for joint velocity estimate (seconds)")
     parser.add_argument("--predict-max-lead-deg", type=float, default=DEFAULT_PREDICT_MAX_LEAD_DEG,
                         help="clip on per-joint prediction lead (degrees)")
+    parser.add_argument("--side", choices=("right", "left"), default=None,
+                        help="human arm side to read (default: right, matching position_preview.yaml)")
+    parser.add_argument("--mirror", action="store_true",
+                        help="mirror targets left-right and negate forearm roll for the left-handed robot arm")
+    parser.add_argument("--front-flip", action="store_true",
+                        help="turn targets 180 deg about the robot vertical axis (front is opposite "
+                             "current reach); can saturate geometric limits on the archived session")
+    parser.add_argument("--elbow-branch", choices=("any", "positive", "negative"), default="any",
+                        help="restrict J4 to one side of the straight-elbow pose (negative = left-arm natural flex)")
+    parser.add_argument("--neutral-frames", type=int, default=None,
+                        help="gate calibration frames (default from position_preview.yaml); "
+                             "small windows are flagged in the summary")
+    parser.add_argument("--calibrate-j5-zero", action="store_true",
+                        help="align J5 reference with the directed (mirrored) human neutral hand axis (mod 360 deg)")
+    parser.add_argument("--no-wrist-gate", dest="wrist_gate", action="store_false", default=True,
+                        help="disable the 2D wrist confidence/palm-overlap gate (synthetic/smoothed sessions)")
     args = parser.parse_args()
     engine_kwargs = {"predict_s": args.predict_s, "predict_damping": args.predict_damping,
-                     "predict_tau_s": args.predict_tau, "predict_max_lead_deg": args.predict_max_lead_deg}
+                     "predict_tau_s": args.predict_tau, "predict_max_lead_deg": args.predict_max_lead_deg,
+                     "mirror": args.mirror, "front_flip": args.front_flip,
+                     "elbow_branch": args.elbow_branch, "calibrate_j5_zero": args.calibrate_j5_zero,
+                     "wrist_gate": args.wrist_gate}
+    if args.side is not None:
+        engine_kwargs["side"] = args.side
+    if args.neutral_frames is not None:
+        engine_kwargs["neutral_frames"] = args.neutral_frames
 
     spawn = None
     handle = None

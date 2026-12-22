@@ -2,11 +2,14 @@
 
 Stateful form of the default `posture_follow_preview.solve` mapping:
   pose frame -> GateTracker (torso cache / wrist overlap)
-             -> neutral calibration (first 12 frames ending at the first
-                tracking frame, directions + forearm-roll neutral)
+             -> neutral calibration (first neutral_frames frames ending at the
+                first tracking frame, directions + forearm-roll neutral)
+             -> mirror / front_flip torso-frame target transform (torso frame
+                first, then display inverse) and optional elbow_branch J4 limits
              -> J1-J4 direction least-squares fit with prior + 400 deg/s step
                 window + joint limits
-             -> J5 forearm-roll 3 Hz causal low-pass + step window
+             -> optional J5 zero calibration against the directed human hand
+                axis, then forearm-roll One-Euro/lowpass + step window
              -> joint vector q (rad)
 
 No ROS dependency: one `step()` call per frame, frame records use the same
@@ -18,9 +21,11 @@ Differences from the batch solve (edge cases only, documented on purpose):
   * nothing is emitted before calibration completes (`q_rad` is None while the
     first `neutral_frames` frames are buffered; the batch solve reports the
     calibrated q0 for those past frames);
-  * the roll-neutral fallback when the calibration window holds fewer than 3
-    valid hand-roll samples uses the samples seen so far instead of the whole
-    recording.
+  * when the calibration window holds no valid hand-roll sample, the online
+    roll neutral falls back to the samples seen so far instead of the whole
+    recording (the batch solver sees future frames).  Window/sample/warning
+    fields match whenever the window has at least one valid sample, which is
+    covered by the offline-online consistency tests.
 """
 
 from __future__ import annotations
@@ -42,11 +47,14 @@ for _entry in (SOFTWARE, SOFTWARE / "Phase8_Workspace_Analysis/scripts"):
 
 from arm5dof.se3 import se3_exp  # noqa: E402
 from human_arm import measure_forearm_roll, read_frames  # noqa: E402
-from pose_gate import CONFIDENCE, NEUTRAL_FRAMES, GateTracker  # noqa: E402
+from pose_gate import CONFIDENCE, GateTracker  # noqa: E402
 from posture_follow_preview import (DEFAULT_PRIOR_WEIGHT, DEFAULT_RATE_DEG_S,  # noqa: E402
-                                    DEFAULT_ROLL_FILTER, GEOMETRIC_LIMITS_DEG, J5_REFERENCE_DEG,
+                                    DEFAULT_ROLL_FILTER,
+                                    GEOMETRIC_LIMITS_DEG, J5_REFERENCE_DEG,
                                     ROLL_CUTOFF_HZ, ROLL_FILTER_MODES, OneEuroRollFilter,
-                                    calibrate, fit_directions, j5_sign, settings, wrap_deg)
+                                    aligned_j5_reference_deg, calibrate, elbow_branch_limits,
+                                    elbow_straight_q4, fit_directions, j5_sign, roll_neutral_deg,
+                                    settings, transform_torso_segment, wrap_deg)
 from workspace_core import audited_model  # noqa: E402
 
 URDF = SOFTWARE / "ros2_ws/src/arm5dof_description/urdf/arm_5dof.urdf"
@@ -136,12 +144,17 @@ class PostureEngine:
                  preview_cfg=None, rate_limit_deg_s=DEFAULT_RATE_DEG_S,
                  prior_weight=DEFAULT_PRIOR_WEIGHT, hold_j5=False, wrist_gate=True,
                  side="right", confidence=CONFIDENCE, image_scale=None, seed=9, timing=None,
-                 roll_filter=DEFAULT_ROLL_FILTER, predict_s=0.0,
-                 predict_damping=DEFAULT_PREDICT_DAMPING,
+                 roll_filter=DEFAULT_ROLL_FILTER, mirror=False, front_flip=False,
+                 elbow_branch="any", neutral_frames=None, calibrate_j5_zero=False,
+                 predict_s=0.0, predict_damping=DEFAULT_PREDICT_DAMPING,
                  predict_tau_s=DEFAULT_PREDICT_TAU_S,
                  predict_max_lead_deg=DEFAULT_PREDICT_MAX_LEAD_DEG):
         if roll_filter not in ROLL_FILTER_MODES:
             raise ValueError(f"Unknown roll filter mode: {roll_filter}")
+        if elbow_branch not in ("any", "positive", "negative"):
+            raise ValueError(f"Unknown elbow_branch: {elbow_branch}")
+        if neutral_frames is not None and int(neutral_frames) < 1:
+            raise ValueError("neutral_frames must be positive")
         if not 0.0 <= float(predict_s) <= 0.2:
             raise ValueError("predict_s must be within [0, 0.2] seconds")
         if not 0.0 <= float(predict_damping) <= 1.0:
@@ -152,7 +165,7 @@ class PostureEngine:
         if preview_cfg is None or display is None:
             preview_cfg, upright = settings()
         self.preview_cfg = preview_cfg
-        self.neutral_frames = int(preview_cfg["neutral_frames"])
+        self.neutral_frames = int(preview_cfg["neutral_frames"] if neutral_frames is None else neutral_frames)
         if model is None or tcp is None:
             model, tcp = audited_model()
         self.model = model
@@ -161,7 +174,9 @@ class PostureEngine:
         self._display_inv = self.display.inv()
         limits_deg = GEOMETRIC_LIMITS_DEG if limits_deg is None else limits_deg
         self.joint_limits = np.deg2rad(np.asarray(limits_deg, dtype=float))
-        self.lower, self.upper = self.joint_limits[:, 0], self.joint_limits[:, 1]
+        self.elbow_straight_q4 = elbow_straight_q4(self.shape)
+        self.lower, self.upper = elbow_branch_limits(
+            self.joint_limits[:, 0], self.joint_limits[:, 1], self.elbow_straight_q4, elbow_branch)
         self.rate_limit_deg_s = float(rate_limit_deg_s)
         self.prior_weight = float(prior_weight)
         self.hold_j5 = bool(hold_j5)
@@ -171,6 +186,13 @@ class PostureEngine:
         self.seed = seed
         self.timing = timing
         self.roll_filter = roll_filter
+        self.mirror = bool(mirror)
+        self.front_flip = bool(front_flip)
+        self.elbow_branch = elbow_branch
+        self.calibrate_j5_zero = bool(calibrate_j5_zero)
+        self._j5_reference = J5_REFERENCE_DEG
+        self._roll_neutral_info = {"neutral_deg": np.nan, "source": "none", "samples": 0,
+                                   "low_sample": False, "warning": None}
         self._one_euro = OneEuroRollFilter() if roll_filter == "one_euro" else None
         self.predict_s = float(predict_s)
         self.predict_damping = float(predict_damping)
@@ -178,7 +200,8 @@ class PostureEngine:
         self.predict_max_lead_deg = float(predict_max_lead_deg)
         self._velocity = np.zeros(5)
         self._velocity_q = None
-        self.gate = GateTracker(side=side, confidence=confidence, neutral_frames=NEUTRAL_FRAMES,
+        self.gate = GateTracker(side=side, confidence=confidence,
+                                neutral_frames=self.neutral_frames,
                                 wrist_gate=wrist_gate)
 
         self.calibrated = False
@@ -198,14 +221,7 @@ class PostureEngine:
 
     # -- calibration -----------------------------------------------------
     def _neutral_roll(self, window_phi):
-        sample = np.asarray(window_phi, dtype=float)
-        sample = sample[np.isfinite(sample)]
-        if len(sample) < 3:
-            sample = np.asarray([p for p in self._phi_seen if np.isfinite(p)], dtype=float)
-        if len(sample) < 3:
-            return np.nan
-        radians = np.deg2rad(sample)
-        return float(np.rad2deg(np.arctan2(np.median(np.sin(radians)), np.median(np.cos(radians)))))
+        return roll_neutral_deg(window_phi, self._phi_seen)
 
     def _calibrate(self, targets, phis):
         neutral = np.median(np.stack(targets), axis=0)
@@ -215,14 +231,33 @@ class PostureEngine:
         seeds = [reference, np.zeros(5), *rng.uniform(self.lower, self.upper, (60, 5))]
         q0, error, margin = calibrate(self.shape, neutral, self.lower, self.upper, seeds)
         q0[4] = np.deg2rad(J5_REFERENCE_DEG)
+        info = self._neutral_roll(phis)
+        self._roll_neutral_info = info
+        self._roll_neutral = info["neutral_deg"]
+        self._roll_available = bool(np.isfinite(self._roll_neutral)) and not self.hold_j5
+        self._j5_reference = J5_REFERENCE_DEG
+        j5_reference_source = "default"
+        if self.calibrate_j5_zero and self._roll_available:
+            self._j5_reference = aligned_j5_reference_deg(
+                self.shape, self.model, q0, self._roll_neutral, self.mirror)
+            q0[4] = np.deg2rad(self._j5_reference)
+            j5_reference_source = "calibrated_hand_axis"
+        elif not self._roll_available:
+            j5_reference_source = "held"
         self.q0 = q0.copy()
         self.q = q0.copy()
-        self._roll_neutral = self._neutral_roll(phis)
-        self._roll_available = bool(np.isfinite(self._roll_neutral)) and not self.hold_j5
         self._sign = j5_sign(self.shape, self.model, q0)
         self.calibration = {"direction_residual": float(error), "min_limit_margin_deg": margin,
                             "roll_neutral_deg": None if not np.isfinite(self._roll_neutral)
-                            else float(self._roll_neutral), "j5_sign": self._sign,
+                            else float(self._roll_neutral),
+                            "roll_neutral_source": info["source"],
+                            "roll_neutral_samples": info["samples"],
+                            "roll_neutral_low_sample": info["low_sample"],
+                            "roll_neutral_warning": info["warning"],
+                            "j5_reference_deg": float(self._j5_reference),
+                            "j5_reference_source": j5_reference_source,
+                            "calibrate_j5_zero": self.calibrate_j5_zero,
+                            "j5_sign": self._sign,
                             "roll_available": self._roll_available}
         self.calibrated = True
         self._buffer = []
@@ -241,8 +276,12 @@ class PostureEngine:
         obs = self.gate.update(frame, hint, t, scale)
         gate_ms = (perf_counter() - started) * 1000.
         segments = obs["segments"]
-        target = (self._display_inv.apply(segments)
-                  if segments is not None and np.isfinite(segments[0]).all() else None)
+        if segments is not None and np.isfinite(segments[0]).all():
+            transformed = transform_torso_segment(segments, mirror=self.mirror,
+                                                  front_flip=self.front_flip)
+            target = self._display_inv.apply(transformed)
+        else:
+            target = None
         roll_started = perf_counter()
         phi_obs = measure_forearm_roll(hint, self.side, self.confidence)
         phi = float(phi_obs["roll_deg"]) if phi_obs["status"] == "visible" else np.nan
@@ -270,6 +309,8 @@ class PostureEngine:
         if self._roll_available and ok and np.isfinite(phi):
             filter_started = perf_counter()
             delta = float(wrap_deg(phi - self._roll_neutral))
+            if self.mirror:
+                delta = -delta
             if self._one_euro is not None:
                 self._roll_value = float(self._one_euro.update(delta, 0. if dt is None else dt))
             else:
@@ -303,9 +344,9 @@ class PostureEngine:
                     candidate = np.clip(candidate + lead, self.lower, self.upper)
                     candidate = np.clip(candidate, lo, hi)
                 if self._roll_available:
-                    desired = np.deg2rad(J5_REFERENCE_DEG + self._sign * self._roll_value)
+                    desired = np.deg2rad(self._j5_reference + self._sign * self._roll_value)
                 else:
-                    desired = np.deg2rad(J5_REFERENCE_DEG)
+                    desired = np.deg2rad(self._j5_reference)
                 if self.predict_s > 0.0:
                     desired = desired + float(lead[4])
                 j5 = float(np.clip(desired, max(self.lower[4], self.q[4] - step_rad),

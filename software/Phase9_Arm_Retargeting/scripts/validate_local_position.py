@@ -75,11 +75,47 @@ def main():
                     help="posture (default, J1-J5) or the legacy TCP-position preview")
     ap.add_argument("--hold-j5", action="store_true",
                     help="posture only: keep J5 at the reference angle instead of following the forearm roll")
+    ap.add_argument("--side", choices=("right", "left"), default=None,
+                    help="posture only: human arm side to read (default: config side)")
+    ap.add_argument("--mirror", action="store_true",
+                    help="posture only: mirror the human arm left-right for the left-handed robot arm "
+                         "and negate forearm roll")
+    ap.add_argument("--front-flip", action="store_true",
+                    help="posture only: turn targets 180 deg about the robot vertical axis (front is "
+                         "opposite current reach); can saturate geometric limits on the archived session")
+    ap.add_argument("--elbow-branch", choices=("any", "positive", "negative"), default="any",
+                    help="posture only: restrict J4 to one side of the straight-elbow pose "
+                         "(negative = left-arm natural flex; collinear boundary excluded by 0.1 deg)")
+    ap.add_argument("--neutral-frames", type=int, default=None,
+                    help="posture only: initial gate calibration frames (default from config; "
+                         "small windows are flagged in the report)")
+    ap.add_argument("--calibrate-j5-zero", action="store_true",
+                    help="posture only: align J5 reference with the directed (mirrored) human neutral "
+                         "hand axis (mod 360 deg)")
+    ap.add_argument("--no-wrist-gate", dest="wrist_gate", action="store_false",
+                    help="posture only: disable the wrist confidence/palm-overlap gate")
     args = ap.parse_args()
     session = args.session
+    if args.mapping == "position":
+        posture_only = [name for name, used in (
+            ("--hold-j5", args.hold_j5),
+            ("--side", args.side is not None),
+            ("--mirror", args.mirror),
+            ("--front-flip", args.front_flip),
+            ("--elbow-branch", args.elbow_branch != "any"),
+            ("--neutral-frames", args.neutral_frames is not None),
+            ("--calibrate-j5-zero", args.calibrate_j5_zero),
+            ("--no-wrist-gate", not args.wrist_gate),
+        ) if used]
+        if posture_only:
+            ap.error("--mapping position does not use posture-only option(s): "
+                     + ", ".join(posture_only) + " (use --mapping posture)")
     if args.mapping == "posture":
         from posture_follow_preview import run
-        report = run(session, session, hold_j5=args.hold_j5)
+        report = run(session, session, hold_j5=args.hold_j5, side=args.side,
+                     mirror=args.mirror, front_flip=args.front_flip,
+                     elbow_branch=args.elbow_branch, neutral_frames=args.neutral_frames,
+                     calibrate_j5_zero=args.calibrate_j5_zero, wrist_gate=args.wrist_gate)
         print(json.dumps(report, indent=2, ensure_ascii=False))
         return
     cfg, upright = rescale_settings()
