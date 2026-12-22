@@ -26,6 +26,7 @@ Differences from the batch solve (edge cases only, documented on purpose):
 from __future__ import annotations
 
 from pathlib import Path
+from time import perf_counter
 from xml.etree import ElementTree as ET
 
 import numpy as np
@@ -97,7 +98,7 @@ class PostureEngine:
     def __init__(self, *, model=None, tcp=None, shape=None, display=None, limits_deg=None,
                  preview_cfg=None, rate_limit_deg_s=DEFAULT_RATE_DEG_S,
                  prior_weight=DEFAULT_PRIOR_WEIGHT, hold_j5=False, wrist_gate=True,
-                 side="right", confidence=CONFIDENCE, image_scale=None, seed=9):
+                 side="right", confidence=CONFIDENCE, image_scale=None, seed=9, timing=None):
         upright = None
         if preview_cfg is None or display is None:
             preview_cfg, upright = settings()
@@ -119,6 +120,7 @@ class PostureEngine:
         self.confidence = confidence
         self.image_scale = image_scale
         self.seed = seed
+        self.timing = timing
         self.gate = GateTracker(side=side, confidence=confidence, neutral_frames=NEUTRAL_FRAMES,
                                 wrist_gate=wrist_gate)
 
@@ -173,42 +175,54 @@ class PostureEngine:
     def step(self, frame, hint=None, time_s=None, image_scale=None):
         """Process one pose frame and return its joint state and diagnostics."""
         hint = frame if hint is None else hint
+        started = perf_counter()
         t = frame["source_time_ms"] / 1000. if time_s is None else float(time_s)
         scale = self.image_scale if image_scale is None else image_scale
         index, prev_t = self._index, self._prev_t
         self._index += 1
 
         obs = self.gate.update(frame, hint, t, scale)
+        gate_ms = (perf_counter() - started) * 1000.
         segments = obs["segments"]
         target = (self._display_inv.apply(segments)
                   if segments is not None and np.isfinite(segments[0]).all() else None)
+        roll_started = perf_counter()
         phi_obs = measure_forearm_roll(hint, self.side, self.confidence)
         phi = float(phi_obs["roll_deg"]) if phi_obs["status"] == "visible" else np.nan
+        roll_ms = (perf_counter() - roll_started) * 1000.
         if np.isfinite(phi):
             self._phi_seen.append(phi)
         self._buffer.append((target if target is not None else np.full((2, 3), np.nan), phi))
         if len(self._buffer) > self.neutral_frames:
             self._buffer.pop(0)
 
+        calibrate_ms = 0.
         if (not self.calibrated and obs["status"] == "tracking" and target is not None):
+            calibrate_started = perf_counter()
             targets = [item[0] for item in self._buffer]
             phis = [item[1] for item in self._buffer]
             self._calibrate(targets, phis)
+            calibrate_ms = (perf_counter() - calibrate_started) * 1000.
 
         ok = (self.calibrated and obs["status"] == "tracking" and target is not None)
         dt = None if prev_t is None else t - prev_t
 
         solver_failed = step_limited = False
         delta = None
+        filter_ms = 0.
         if self._roll_available and ok and np.isfinite(phi):
+            filter_started = perf_counter()
             delta = float(wrap_deg(phi - self._roll_neutral))
             dt_filter = 0. if dt is None else min(dt, 1. / 30.)
             alpha = 1. if dt_filter <= 0 else 1. - np.exp(-2. * np.pi * ROLL_CUTOFF_HZ * dt_filter)
             self._roll_value += alpha * float(wrap_deg(delta - self._roll_value))
+            filter_ms = (perf_counter() - filter_started) * 1000.
         self._roll_delta = delta
 
+        solve_ms = 0.
         if self.calibrated:
             if ok and index > 0:
+                solve_started = perf_counter()
                 step_rad = np.deg2rad(self.rate_limit_deg_s * (0. if dt is None else dt))
                 lo = np.maximum(self.lower, self.q - step_rad)
                 hi = np.minimum(self.upper, self.q + step_rad)
@@ -229,6 +243,7 @@ class PostureEngine:
                                    min(self.upper[4], self.q[4] + step_rad)))
                 candidate[4] = j5
                 self.q = candidate
+                solve_ms = (perf_counter() - solve_started) * 1000.
             # frames that are not tracking (or index 0) hold the previous pose
 
         self._prev_t = t
@@ -236,6 +251,10 @@ class PostureEngine:
             q = self.q.copy()
         else:
             q = self.q if self.q is None else self.q.copy()
+        if self.timing is not None:
+            self.timing.append({"gate_ms": gate_ms, "roll_ms": roll_ms, "calibrate_ms": calibrate_ms,
+                                "filter_ms": filter_ms, "solve_ms": solve_ms,
+                                "total_ms": (perf_counter() - started) * 1000.})
         return {
             "frame_id": frame.get("frame_id", index), "time_s": t,
             "status": obs["status"], "torso": obs["torso"], "wrist": obs["wrist"],
