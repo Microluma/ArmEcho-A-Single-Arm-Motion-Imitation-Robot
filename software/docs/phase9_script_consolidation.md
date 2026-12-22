@@ -29,7 +29,7 @@
 - `metrics.py`：角度回绕、相似度、毫秒/误差统计、时移滞后、步长窗；
 - `safety.py`：批量回放 `SafetyChecker`（限位、步长窗、碰撞、奇异、工作空间）。
 
-保留的脚本入口仍是 `scripts/` 下的 35 个脚本；离线评估脚本（`evaluate_*`、`simulate_joint_limits.py`、`validate_online_safety.py`、`compare_*`、`analyze_*` 等）保留原有 CLI、参数名与输出文件名，内部改为调用 `phase9_lib`。
+保留的脚本入口仍是 `scripts/` 下的 36 个 Python 脚本（含 RT-09 新增的 `build_robustness_materials.py` 与 `evaluate_robustness.py`）；离线评估脚本（`evaluate_*`、`simulate_joint_limits.py`、`validate_online_safety.py`、`compare_*`、`analyze_*` 等）保留原有 CLI、参数名与输出文件名，内部改为调用 `phase9_lib`。
 
 ## 3. 命令迁移表
 
@@ -59,13 +59,13 @@
 - `simulate_joint_limits.py`：与 `data/joint_dynamics/summary.json` 一致；
 - `validate_online_safety.py`：确定性字段与 `data/safety/validation.json` 一致（`checker.proxy_path` 为绝对路径，耗时字段随运行变化；本机单帧检查 P95 0.38 ms，< 1 ms）。
 
-pytest（系统 Python；`Phase9_Arm_Retargeting/tests` 新增 `test_phase9_lib.py` 8 项，Phase 9 共 64 项）：
+pytest（系统 Python；`Phase9_Arm_Retargeting/tests` 新增 `test_phase9_lib.py` 8 项，变基到含 RT-09 的 main 后 Phase 9 共 68 项）：
 
 | 条件 | 核心 `tests/` | Phase 9 `tests/` | 合并结果 |
 |---|---|---|---|
-| 已 `source /opt/ros/jazzy/setup.bash` + 本地忽略素材齐全 | 33 passed | 64 passed | 97 passed |
-| 已 source + 干净检出（无 `local_validation_01`） | 33 passed | 63 passed, 1 skipped | 96 passed, 1 skipped |
-| 未 source + 本地素材齐全 | 27 passed, 1 skipped | 63 passed, 1 skipped | 90 passed, 2 skipped |
-| 未 source + 干净检出 | 27 passed, 1 skipped | 62 passed, 2 skipped | 89 passed, 3 skipped |
+| 已 `source /opt/ros/jazzy/setup.bash` + 本地忽略素材齐全 | 33 passed | 68 passed | 101 passed |
+| 已 source + 干净检出（无 `local_validation_01`） | 33 passed | 67 passed, 1 skipped | 100 passed, 1 skipped |
+| 未 source + 本地素材齐全 | 27 passed, 1 skipped | 67 passed, 1 skipped | 94 passed, 2 skipped |
+| 未 source + 干净检出 | 27 passed, 1 skipped | 66 passed, 2 skipped | 93 passed, 3 skipped |
 
 skip 原因：`tests/test_urdf.py` 缺 `urdf_parser_py`、`test_benchmark_pipeline.py` 缺 `rclpy`、`test_pose_gate.py` 缺本机 `assets/local_validation_01` 忽略素材，均与重构前基线一致。
