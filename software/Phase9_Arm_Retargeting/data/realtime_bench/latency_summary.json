@@ -1,0 +1,120 @@
+{
+  "session": "/home/rog/newworkspace/armecho-realtime-engine/software/Phase9_Arm_Retargeting/assets/local_validation_01_gate",
+  "speed": 1.0,
+  "frames": 1229,
+  "processed": 1229,
+  "dropped": 0,
+  "jitter_ms": 0.0,
+  "drop_rate": 0.0,
+  "seed": 0,
+  "image_scale": [
+    1280.0,
+    720.0
+  ],
+  "pacing": {
+    "wall_span_s": 40.983200317999945,
+    "scheduled_span_s": 40.974,
+    "achieved_hz": 29.98789724725864,
+    "output_interval_ms": {
+      "n": 1228,
+      "median_ms": 32.924591499977396,
+      "p95_ms": 40.01338844991551,
+      "max_ms": 1363.9294670001618,
+      "mean_ms": 33.37355452687356
+    },
+    "queue_wait_ms": {
+      "n": 1229,
+      "median_ms": 0.15948799955367576,
+      "p95_ms": 0.2647357994646881,
+      "max_ms": 1303.1560659992465,
+      "mean_ms": 22.926070238780607
+    },
+    "frame_age_ms": {
+      "n": 1229,
+      "median_ms": 9.125195999331481,
+      "p95_ms": 13.583845599168853,
+      "max_ms": 1333.1541830002607,
+      "mean_ms": 32.268735166350645
+    }
+  },
+  "stages_ms": {
+    "gate": {
+      "n": 1229,
+      "median_ms": 0.8019119995879009,
+      "p95_ms": 0.97454659990035,
+      "max_ms": 1.8417719993522041,
+      "mean_ms": 0.7293398543513134
+    },
+    "roll": {
+      "n": 1229,
+      "median_ms": 0.410820000070089,
+      "p95_ms": 0.5027960003644694,
+      "max_ms": 0.9028180002133013,
+      "mean_ms": 0.3353322432811344
+    },
+    "calibrate": {
+      "n": 1229,
+      "median_ms": 0.0,
+      "p95_ms": 0.0,
+      "max_ms": 1329.5997350005564,
+      "mean_ms": 1.0818549511802737
+    },
+    "filter": {
+      "n": 1229,
+      "median_ms": 0.015978999726939946,
+      "p95_ms": 0.020586799837474246,
+      "max_ms": 0.03388799996173475,
+      "mean_ms": 0.012085688355293509
+    },
+    "solve": {
+      "n": 1229,
+      "median_ms": 7.6115949996165,
+      "p95_ms": 10.379707600077378,
+      "max_ms": 15.85269800034439,
+      "mean_ms": 7.103963418239911
+    },
+    "total": {
+      "n": 1229,
+      "median_ms": 8.827323999867076,
+      "p95_ms": 11.804033199769036,
+      "max_ms": 1333.0808709997655,
+      "mean_ms": 9.330073879581905
+    }
+  },
+  "budget": {
+    "target_hz": 20.0,
+    "target_p95_ms": 150.0,
+    "meets_target_rate": true,
+    "meets_target_p95_engine_only": true,
+    "scope": "engine + replay queue only; excludes camera capture, MediaPipe and ROS/RViz"
+  },
+  "inference_reference": {
+    "p50_ms": 10.6,
+    "p95_ms": 17.2,
+    "source": "Phase9_Arm_Retargeting/README.md (Pose Landmarker Lite, CPU)"
+  },
+  "engine": {
+    "calibrated": true,
+    "calibration": {
+      "direction_residual": 3.3836295463195857e-09,
+      "min_limit_margin_deg": 19.48219163724203,
+      "roll_neutral_deg": -93.07698442853635,
+      "j5_sign": 1.0,
+      "roll_available": true
+    },
+    "solver_failed_frames": []
+  },
+  "archive_parity": {
+    "available": true,
+    "status_matches": true,
+    "max_joint_diff_deg": 0.0
+  },
+  "tracking_lag": {
+    "best_lag_ms": 0.0,
+    "error_at_best_deg": 9.418900724381066e-06,
+    "error_at_zero_deg": 9.418900724381066e-06,
+    "pairs": 1124,
+    "grid_dt_ms": 32.999999999999474,
+    "note": "positive lag = robot trails human; off-line engine only"
+  }
+}
