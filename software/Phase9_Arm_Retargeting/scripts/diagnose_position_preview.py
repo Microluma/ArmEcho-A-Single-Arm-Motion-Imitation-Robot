@@ -11,9 +11,10 @@ import rclpy
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
-from arm5dof.limits import load_limits, simulation_bounds_array
+from arm5dof.limits import simulation_bounds_array
 from collision_filter import live_collisions
 from human_arm import DiagnosticPreview, measure_arm, read_frames
+from phase9_lib.limits import simulation_limits_rad
 from plan_grasp_paths import active_model
 from solve_position_preview import (
     OUT, PROJECT, RECORDING, VIS, WORKSPACE, position_columns, rescale_settings, tcp_position,
@@ -136,8 +137,8 @@ def main():
     groups, target_speed, gaps = classify(t, status, target)
     model, tcp = audited_model()
     bounds = simulation_bounds_array()
-    margin = np.deg2rad(load_limits().safety_margin.value)
-    lower, upper = bounds[:, 0] + margin, bounds[:, 1] - margin
+    limits = simulation_limits_rad()
+    lower, upper = limits[:, 0], limits[:, 1]
     rows = np.flatnonzero(status == "tracking")
     static, bounded = [], []
     for i in rows:

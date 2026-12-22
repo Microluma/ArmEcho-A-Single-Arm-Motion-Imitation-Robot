@@ -35,6 +35,8 @@ for _entry in (SOFTWARE, SCRIPTS):
         sys.path.insert(0, str(_entry))
 
 from arm5dof.dynamics import JOINT_ORDER, load_dynamics  # noqa: E402
+from phase9_lib.archive import load_pose_times, load_preview_archive  # noqa: E402
+from phase9_lib.metrics import time_shift_lag_ms  # noqa: E402
 
 DEFAULT_SESSION = PROJECT / "assets/local_validation_01_gate"
 DEFAULT_OUT = PROJECT / "data/joint_dynamics/summary.json"
@@ -73,17 +75,7 @@ def limit_command(times, q_ref, velocity_limit, acceleration_limit, *,
 
 def _time_shift_lag_ms(t, ref, cmd, max_lag_s=0.25, step_s=0.005):
     """Lag (ms) minimising median |cmd(t) - ref(t - lag)|; positive = cmd lags."""
-    grid = np.arange(t[0], t[-1], step_s)
-    ref_grid = np.column_stack([np.interp(grid, t, ref[:, j]) for j in range(ref.shape[1])])
-    cmd_grid = np.column_stack([np.interp(grid, t, cmd[:, j]) for j in range(cmd.shape[1])])
-    best = None
-    for shift in range(int(max_lag_s / step_s) + 1):
-        a = cmd_grid[shift:]
-        b = ref_grid[:len(ref_grid) - shift] if shift else ref_grid
-        cost = float(np.mean(np.abs(a - b)))
-        if best is None or cost < best[0] - 1e-12:
-            best = (cost, shift * step_s * 1000.)
-    return best[1]
+    return time_shift_lag_ms(t, ref, cmd, max_lag_s=max_lag_s, step_s=step_s)
 
 
 def score(times, q_ref, q_cmd, v_cmd, vmax, amax):
@@ -138,15 +130,11 @@ def reference_stats(times, q_ref, velocity_limit, continuous_limit, acceleration
 
 def load_trajectory(session=DEFAULT_SESSION):
     session = Path(session)
-    with np.load(session / "local_tcp_preview.npz") as data:
-        q_rad = data["position_preview_rad"]
-    times = []
-    with (session / "pose_frames.jsonl").open(encoding="utf-8") as stream:
-        for line in stream:
-            times.append(json.loads(line)["source_time_ms"] / 1000.)
+    q_rad = load_preview_archive(session)["position_preview_rad"]
+    times = load_pose_times(session)
     if len(times) != len(q_rad):
         raise ValueError(f"frame count mismatch: {len(times)} timestamps vs {len(q_rad)} poses")
-    return np.array(times), np.rad2deg(q_rad)
+    return times, np.rad2deg(q_rad)
 
 
 def evaluate(session=DEFAULT_SESSION, *, horizons=(1, 2, 3, 5),

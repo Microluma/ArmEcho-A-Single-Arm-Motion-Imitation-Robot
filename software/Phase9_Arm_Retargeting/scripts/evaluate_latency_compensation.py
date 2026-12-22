@@ -32,9 +32,11 @@ for _entry in (SCRIPTS, PROJECT, SOFTWARE, SOFTWARE / "Phase8_Workspace_Analysis
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
-from human_arm import read_frames  # noqa: E402
-from online_safety import SafetyChecker  # noqa: E402
+from phase9_lib.archive import load_pose_frames, resolve_image_scale  # noqa: E402
+from phase9_lib.metrics import error_stats_deg, time_shift_lag_ms  # noqa: E402
+from phase9_lib.safety import replay_safety  # noqa: E402
 from posture_follow_preview import wrap_deg  # noqa: E402
+from online_safety import SafetyChecker  # noqa: E402
 from realtime_engine import (DEFAULT_PREDICT_MAX_LEAD_DEG, DEFAULT_PREDICT_TAU_S,  # noqa: E402
                              PostureEngine, run_session)
 
@@ -46,8 +48,7 @@ REVERSAL_SPEED_DEG_S = 60.0
 
 def _image_scale(session, frames):
     try:
-        from realtime_bench import _resolve_image_scale
-        return _resolve_image_scale(session, None, frames)
+        return resolve_image_scale(session, frames)
     except Exception:
         return np.array([1280., 720.], dtype=np.float32)
 
@@ -62,25 +63,8 @@ def _delay_shift(times, q, delay_s):
 
 def _signed_lag_ms(times, ref, cmd, mask, max_lag_s=0.15, step_s=0.005):
     """Positive = cmd trails ref; negative = cmd leads ref."""
-    idx = np.flatnonzero(mask)
-    t_valid = times[idx]
-    grid = np.arange(t_valid[0], t_valid[-1], step_s)
-    ref_grid = np.column_stack([np.interp(grid, t_valid, ref[idx, j]) for j in range(ref.shape[1])])
-    cmd_grid = np.column_stack([np.interp(grid, t_valid, cmd[idx, j]) for j in range(cmd.shape[1])])
-    max_shift = int(round(max_lag_s / step_s))
-    best = None
-    for lag in range(-max_shift, max_shift + 1):
-        if lag >= 0:
-            a = cmd_grid[lag:]
-            b = ref_grid[:len(ref_grid) - lag] if lag else ref_grid
-        else:
-            k = -lag
-            a = cmd_grid[:len(cmd_grid) - k]
-            b = ref_grid[k:]
-        cost = float(np.mean(np.abs(a - b)))
-        if best is None or cost < best[0] - 1e-12 or (abs(cost - best[0]) <= 1e-12 and abs(lag) < abs(best[1])):
-            best = (cost, lag)
-    return float(best[1] * step_s * 1000.)
+    return time_shift_lag_ms(times, ref, cmd, mask=mask, max_lag_s=max_lag_s,
+                             step_s=step_s, signed=True, reduction="mean")
 
 
 def _reversal_frames(times, q, mask):
@@ -98,10 +82,7 @@ def _reversal_frames(times, q, mask):
 
 
 def _error_stats(error_deg):
-    return {"rmse_deg": float(np.sqrt(np.mean(error_deg ** 2))),
-            "median_deg": float(np.median(error_deg)),
-            "p95_deg": float(np.percentile(error_deg, 95)),
-            "max_deg": float(error_deg.max())}
+    return error_stats_deg(error_deg)
 
 
 def evaluate_candidate(times, q_base, q_cmd, mask, reversals):
@@ -151,31 +132,15 @@ def evaluate_candidate(times, q_base, q_cmd, mask, reversals):
 
 
 def _safety(q_rad, times, mask):
-    checker = SafetyChecker()
-    prev = None
-    prev_t = None
-    blocked = 0
-    min_clear = float("inf")
-    for i in range(len(times)):
-        if not mask[i]:
-            continue
-        q = q_rad[i]
-        dt = None if prev_t is None else times[i] - prev_t
-        checked = checker.check(q, prev, dt)
-        if not checked["ok"]:
-            blocked += 1
-        min_clear = min(min_clear, float(checked["min_clearance_mm"]))
-        prev, prev_t = q, times[i]
-    return {"checks": int(mask.sum()), "blocked": blocked,
-            "min_clearance_mm": float(min_clear) if np.isfinite(min_clear) else None}
+    result = replay_safety(SafetyChecker(), q_rad, times, mask=mask)
+    return {"checks": result["checks"], "blocked": result["blocked"],
+            "min_clearance_mm": result["min_clearance_mm"]}
 
 
 def evaluate(session=DEFAULT_SESSION, *, settings=None,
              delays=DELAYS_MS, safety=True):
     session = Path(session)
-    with (session / "pose_frames.jsonl").open(encoding="utf-8") as stream:
-        frames = list(read_frames(stream))
-    times = np.array([frame["source_time_ms"] for frame in frames]) / 1000.
+    frames, times = load_pose_frames(session)
     scale = _image_scale(session, frames)
     if settings is None:
         settings = [dict(predict_s=0.0)]

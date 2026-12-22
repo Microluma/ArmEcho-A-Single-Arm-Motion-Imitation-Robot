@@ -27,9 +27,12 @@ from scipy.spatial.transform import Rotation
 import yaml
 
 from analyze_validation_session import find_hints, image_scale, read_session
-from arm5dof.limits import load_limits
+from arm5dof.limits import simulation_bounds_array
 from arm5dof.poe import forward_kinematics
 from human_arm import measure_forearm_roll
+from phase9_lib.limits import geometric_limits_deg, joint_limits_rad
+from phase9_lib.metrics import (component_similarity, similarity_summary,  # noqa: F401
+                                wrap_deg)
 from pose_gate import CONFIDENCE, track_signals
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -38,7 +41,7 @@ WORKSPACE = PROJECT.parent / "Phase8_Workspace_Analysis"
 # Single source of truth: config/limits.yaml profile "geometric" (CAD prescan
 # boundaries shrunk by safety_margin_deg). Kept as a module constant for the
 # existing call sites and report fields.
-GEOMETRIC_LIMITS_DEG = load_limits().profile("geometric").bounds_array("deg")
+GEOMETRIC_LIMITS_DEG = geometric_limits_deg()
 DIRECTION_WEIGHT = 1.0
 ROLL_CUTOFF_HZ = 3.0
 ROLL_FILTER_MODES = ("lowpass", "one_euro")
@@ -49,11 +52,6 @@ ONE_EURO_D_CUTOFF_HZ = 1.0
 J5_REFERENCE_DEG = 0.0
 DEFAULT_RATE_DEG_S = 400.0
 DEFAULT_PRIOR_WEIGHT = .002
-
-
-def wrap_deg(angle):
-    """Wrap an angle (or array) in degrees to [-180, 180)."""
-    return (np.asarray(angle, dtype=float) + 180.) % 360. - 180.
 
 
 def settings():
@@ -214,28 +212,6 @@ def filter_roll(target, t, cutoff_hz=ROLL_CUTOFF_HZ, *, mode="lowpass",
     raise ValueError(f"Unknown roll filter mode: {mode}")
 
 
-def component_similarity(error_deg):
-    error = np.asarray(error_deg, dtype=float)
-    return float(np.mean(np.clip(1. - error / 90., 0., 1.)))
-
-
-def similarity_summary(upper_error, forearm_error, elbow_error, roll_error):
-    block = {
-        "definition": "per frame clip(1 - |error| / 90 deg, 0, 1) averaged; full = mean(upper, forearm, elbow, roll)",
-        "upper": component_similarity(upper_error),
-        "forearm": component_similarity(forearm_error),
-        "elbow": component_similarity(elbow_error),
-    }
-    block["arm_shape"] = float(np.mean([block["upper"], block["forearm"], block["elbow"]]))
-    if roll_error is not None and len(roll_error):
-        block["roll"] = component_similarity(roll_error)
-        block["full"] = float(np.mean([block["upper"], block["forearm"], block["elbow"], block["roll"]]))
-    else:
-        block["roll"] = None
-        block["full"] = block["arm_shape"]
-    return block
-
-
 def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_PRIOR_WEIGHT,
           limits="geometric", hold_j5=False, audit=True, timing=None,
           roll_filter=DEFAULT_ROLL_FILTER):
@@ -282,16 +258,8 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
     display = Rotation.from_euler("xyz", upright["rpy_rad"])
     model, tcp = audited_model()
     shape = ShapeModel(model, tcp)
-    limits_config = load_limits()
-    sim_bounds = limits_config.profile("simulation").bounds_array("rad")
-    geometric_bounds_deg = limits_config.profile("geometric").bounds_array("deg")
-    joint_margin = np.deg2rad(limits_config.safety_margin.value)
-    if limits == "geometric":
-        joint_limits = np.deg2rad(geometric_bounds_deg)
-    elif limits == "simulation":
-        joint_limits = sim_bounds + np.array([[joint_margin, -joint_margin]])
-    else:
-        raise ValueError(f"Unknown joint limits profile: {limits}")
+    sim_bounds = simulation_bounds_array()
+    joint_limits = joint_limits_rad(limits)
     lower, upper = joint_limits[:, 0], joint_limits[:, 1]
     lap("setup")
 

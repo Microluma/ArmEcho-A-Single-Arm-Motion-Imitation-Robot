@@ -43,6 +43,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 from analyze_validation_session import find_hints, read_session  # noqa: E402
+from phase9_lib.archive import image_scale_with_info  # noqa: E402
 import pose_gate  # noqa: E402
 from pose_gate import (CLEAN_FRAMES, CONFIDENCE, MAX_CACHE_S, MAX_PALM_DISTANCE,  # noqa: E402
                        MAX_SHOULDER_DRIFT_DEG, NEUTRAL_FRAMES, track_signals)
@@ -75,41 +76,7 @@ def capture_scale(session):
     capture.json / preview_summary.json (available after the ROG-8
     image-scale fix).  Returns None when neither source exists.
     """
-    info = {"original_avi_present": False, "image_scale_px": None,
-            "image_scale_source": "unavailable"}
-    video_path = session / "original.avi"
-    try:
-        import cv2
-    except ImportError:
-        cv2 = None
-    if video_path.exists():
-        info["original_avi_present"] = True
-        if cv2 is not None:
-            capture = cv2.VideoCapture(str(video_path))
-            if capture.isOpened():
-                scale = np.array([capture.get(cv2.CAP_PROP_FRAME_WIDTH),
-                                  capture.get(cv2.CAP_PROP_FRAME_HEIGHT)], dtype=np.float32)
-                capture.release()
-                if np.all(scale > 0):
-                    info.update(image_scale_px=[float(v) for v in scale],
-                                image_scale_source="original.avi")
-                    return scale, info
-            else:
-                capture.release()
-    for name in ("capture.json", "preview_summary.json"):
-        path = session / name
-        if not path.is_file():
-            continue
-        try:
-            value = json.loads(path.read_text()).get("image_size")
-            scale = np.asarray(value, dtype=np.float32)
-        except (OSError, ValueError, TypeError, json.JSONDecodeError):
-            continue
-        if scale.shape == (2,) and np.isfinite(scale).all() and np.all(scale > 0):
-            info.update(image_scale_px=[float(v) for v in scale],
-                        image_scale_source=name)
-            return scale, info
-    return None, info
+    return image_scale_with_info(session)
 
 
 def segment_continuity(segments, status, t):
@@ -193,13 +160,16 @@ def run_track(frames, hints, t, scale, params):
     return tracked, time.perf_counter() - started
 
 
-def posture_similarity(session, frames, hints, t, scale, params, neutral_frames):
-    """Run the default posture solve under ``params``; returns similarity + timing.
+def posture_similarity(session, frames, hints, t, scale, params, neutral_frames,
+                       roll_filter="lowpass"):
+    """Run the posture solve under ``params``; returns similarity + timing.
 
     posture_follow_preview.solve() takes the gate parameters from module
     constants, so the scan patches only the three module attributes it uses:
     track_signals (gate params), image_scale (explicit scale / None) and
-    settings (neutral window).  No production file is modified.
+    settings (neutral window).  No production file is modified.  The default
+    ``roll_filter="lowpass"`` reproduces the archived preview_summary.json
+    (3 Hz baseline); pass ``"one_euro"`` for the current default filter.
     """
     import posture_follow_preview
 
@@ -219,7 +189,8 @@ def posture_similarity(session, frames, hints, t, scale, params, neutral_frames)
 
         posture_follow_preview.settings = settings_with_neutral
         started = time.perf_counter()
-        arrays, report = posture_follow_preview.solve(session, audit=False)
+        arrays, report = posture_follow_preview.solve(session, audit=False,
+                                                      roll_filter=roll_filter)
         elapsed = time.perf_counter() - started
     finally:
         posture_follow_preview.track_signals = original_track
@@ -252,6 +223,9 @@ def main():
                         help="skip S_arm / S_full (no ROS or solver dependency)")
     parser.add_argument("--scans", default=",".join(SCANS),
                         help="comma-separated scan names (default: all)")
+    parser.add_argument("--roll-filter", choices=("lowpass", "one_euro"), default="lowpass",
+                        help="J5 filter for the posture similarity scan (lowpass reproduces "
+                             "the archived preview_summary.json; one_euro is the current default)")
     args = parser.parse_args()
 
     session = args.session.resolve()
@@ -299,7 +273,8 @@ def main():
 
     if not args.no_posture:
         posture_row, _arrays, posture_report = posture_similarity(
-            session, frames, hints, t, scale, DEFAULTS, DEFAULTS["neutral_frames"])
+            session, frames, hints, t, scale, DEFAULTS, DEFAULTS["neutral_frames"],
+            roll_filter=args.roll_filter)
         baseline_row.update(posture_row)
         archived_preview_path = session / "preview_summary.json"
         if archived_preview_path.is_file():
@@ -308,10 +283,16 @@ def main():
             archive_check["similarity_archived"] = {
                 "arm_shape": expected_sim.get("arm_shape"),
                 "full": expected_sim.get("full")}
-            archive_check["similarity_match"] = bool(
+            archive_check["similarity_roll_filter"] = args.roll_filter
+            shape_match = bool(
                 expected_sim.get("arm_shape") is not None
-                and abs(expected_sim["arm_shape"] - posture_row["s_arm"]) < 1e-12
+                and abs(expected_sim["arm_shape"] - posture_row["s_arm"]) < 1e-12)
+            full_match = bool(
+                expected_sim.get("full") is not None
                 and abs(expected_sim["full"] - posture_row["s_full"]) < 1e-12)
+            archive_check["similarity_full_match"] = full_match
+            archive_check["similarity_match"] = (
+                shape_match and full_match if args.roll_filter == "lowpass" else shape_match)
         print(f"baseline: tracking={baseline_row['tracking_frames']} "
               f"torso_cached={baseline_row['torso_cached']} archive_match={archive_check['match']} "
               f"s_arm={baseline_row.get('s_arm'):.6f} s_full={baseline_row.get('s_full'):.6f}", flush=True)
@@ -338,7 +319,8 @@ def main():
                 else:
                     try:
                         posture_row, _arrays, _report = posture_similarity(
-                            session, frames, hints, t, scale, params, params["neutral_frames"])
+                            session, frames, hints, t, scale, params, params["neutral_frames"],
+                            roll_filter=args.roll_filter)
                         row.update(posture_row)
                     except Exception as error:  # keep the sweep going; record the failure
                         row.update({"s_arm": None, "s_full": None,

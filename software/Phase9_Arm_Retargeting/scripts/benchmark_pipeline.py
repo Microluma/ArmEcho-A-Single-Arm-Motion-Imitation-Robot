@@ -39,6 +39,8 @@ for entry in (SOFTWARE, PHASE8_SCRIPTS, PROJECT / "scripts"):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
+from phase9_lib.metrics import summarize_ms as metric_summary  # noqa: E402
+
 DEFAULT_SESSION = PROJECT / "assets/local_validation_01_gate"
 BUDGET_MS = 1000. / 30.
 STAGES = ("read_parse", "gate_track", "setup", "targets_neutral", "calibration",
@@ -113,31 +115,12 @@ def host_info():
 
 
 def summarize_ms(seconds):
-    values = np.asarray(list(seconds), dtype=float) * 1000.
-    if not len(values):
-        return {"n": 0}
-    return {
-        "n": int(len(values)),
-        "median_ms": float(np.median(values)),
-        "p95_ms": float(np.percentile(values, 95)),
-        "p99_ms": float(np.percentile(values, 99)),
-        "min_ms": float(values.min()),
-        "max_ms": float(values.max()),
-        "mean_ms": float(values.mean()),
-    }
+    return metric_summary([float(value) * 1000. for value in seconds],
+                          mean=True, minimum=True, p99=True)
 
 
 def across_runs_ms(seconds):
-    values = np.asarray(list(seconds), dtype=float) * 1000.
-    if not len(values):
-        return {"n": 0}
-    return {
-        "n": int(len(values)),
-        "median_ms": float(np.median(values)),
-        "p95_ms": float(np.percentile(values, 95)),
-        "min_ms": float(values.min()),
-        "max_ms": float(values.max()),
-    }
+    return metric_summary([float(value) * 1000. for value in seconds], minimum=True)
 
 
 def moveit_available(timeout=1.0):

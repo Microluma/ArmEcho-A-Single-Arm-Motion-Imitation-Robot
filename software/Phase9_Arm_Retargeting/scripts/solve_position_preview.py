@@ -14,7 +14,8 @@ from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 import yaml
 
-from arm5dof.limits import load_limits, simulation_bounds_array
+from arm5dof.limits import simulation_bounds_array
+from phase9_lib.limits import simulation_limits_rad
 from arm5dof.poe import forward_kinematics, space_jacobian
 from collision_filter import live_collisions
 from human_arm import read_frames
@@ -69,9 +70,8 @@ def recorded_path(model, tcp, bounds, cfg, display):
                             neutral_frames=cfg["neutral_frames"])
     q = np.deg2rad(cfg["reference_q_deg"])
     anchor = tcp_position(model, tcp, q)
-    margin = np.deg2rad(load_limits().safety_margin.value)
-    lower_stop = bounds[:, 0] + margin
-    upper_stop = bounds[:, 1] - margin
+    limits = simulation_limits_rad()
+    lower_stop, upper_stop = limits[:, 0], limits[:, 1]
     if np.any(q <= lower_stop) or np.any(q >= upper_stop):
         raise RuntimeError("Preview reference outside the provisional joint range")
     targets, poses, status, turning_bound = [], [], [], []
