@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 from scipy.optimize import least_squares
@@ -242,20 +243,46 @@ def similarity_summary(upper_error, forearm_error, elbow_error, roll_error):
 
 
 def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_PRIOR_WEIGHT,
-          limits="geometric", hold_j5=False, audit=True, roll_filter=DEFAULT_ROLL_FILTER):
-    """Compute the posture-follow trajectory (J1-J5) and its metrics."""
+          limits="geometric", hold_j5=False, audit=True, timing=None,
+          roll_filter=DEFAULT_ROLL_FILTER):
+    """Compute the posture-follow trajectory (J1-J5) and its metrics.
+
+    When ``timing`` is a dict it is filled with the seconds spent in each stage
+    (``read_parse``, ``gate_track``, ``setup``, ``targets_neutral``,
+    ``calibration``, ``roll_targets``, ``solve_loop``, ``evaluate``,
+    ``densify``, ``collision_setup``, ``collision_check``, ``metrics``) plus
+    per-frame lists ``gate_frames`` and ``solve_frames``. Measurement only:
+    the trajectory and report are identical with or without it.
+    """
     from align_recorded_posture import ShapeModel
     from collision_filter import live_collisions
     from plan_grasp_paths import CHECK_ANGLE_DEG, CHECK_TIME_S, active_model, densify
     from workspace_core import audited_model, evaluate_batch
 
+    timed = timing is not None
+    if timed:
+        last_lap = perf_counter()
+        timing.setdefault("gate_frames", [])
+        timing.setdefault("solve_frames", [])
+
+    def lap(name):
+        nonlocal last_lap
+        if not timed:
+            return
+        now = perf_counter()
+        timing[name] = timing.get(name, 0.) + (now - last_lap)
+        last_lap = now
+
     frames, t, stages = read_session(session)
+    lap("read_parse")
     hints, hint_source = find_hints(session, frames)
     scale = image_scale(session, hints)
-    tracked = track_signals(frames, hints, t, scale)
+    tracked = track_signals(frames, hints, t, scale,
+                            timing=timing["gate_frames"] if timed else None)
     valid = tracked["status"] == "tracking"
     segments = tracked["segments"]
     count = len(t)
+    lap("gate_track")
 
     preview_cfg, upright = settings()
     display = Rotation.from_euler("xyz", upright["rpy_rad"])
@@ -271,6 +298,7 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
     else:
         raise ValueError(f"Unknown joint limits profile: {limits}")
     lower, upper = joint_limits[:, 0], joint_limits[:, 1]
+    lap("setup")
 
     # Human targets in the base frame: human (torso frame = display axes) -> base
     targets = np.full((count, 2, 3), np.nan)
@@ -283,11 +311,13 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
     window = slice(max(0, first + 1 - preview_cfg["neutral_frames"]), first + 1)
     neutral = np.median(targets[window], axis=0)
     neutral /= np.linalg.norm(neutral, axis=1, keepdims=True)
+    lap("targets_neutral")
 
     rng = np.random.default_rng(9)
     seeds = [np.deg2rad(preview_cfg["reference_q_deg"]), np.zeros(5), *rng.uniform(lower, upper, (60, 5))]
     q0, calibration_error, calibration_margin = calibrate(shape, neutral, lower, upper, seeds)
     q0[4] = np.deg2rad(J5_REFERENCE_DEG)
+    lap("calibration")
 
     # Forearm roll targets for J5: human deltas at tracking frames, smoothed by
     # the selected causal roll filter (One-Euro by default, 3 Hz lowpass legacy).
@@ -302,6 +332,7 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
         roll_target = np.full(count, np.nan)
         roll_filtered = np.zeros(count)
         desired_j5 = np.full(count, q0[4])
+    lap("roll_targets")
 
     q = q0.copy()
     poses = np.zeros((count, 5))
@@ -310,6 +341,8 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
     j5_updated = 0
     failed = []
     for i in range(count):
+        if timed:
+            frame_start = perf_counter()
         dt = t[i] - t[i - 1] if i else 0.
         step = np.deg2rad(rate_limit_deg_s * dt)
         candidate = q.copy()
@@ -331,9 +364,14 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
             candidate[4] = q[4]
         q = candidate
         poses[i] = q
+        if timed:
+            timing["solve_frames"].append(perf_counter() - frame_start)
+    lap("solve_loop")
 
     actual, _ = evaluate_batch(model, tcp, poses)
+    lap("evaluate")
     dense_t, dense_q = densify(t, poses)
+    lap("densify")
     if np.any(dense_q < joint_limits[:, 0]) or np.any(dense_q > joint_limits[:, 1]):
         raise RuntimeError("Posture trajectory exceeds the chosen joint limits after densify")
     if audit:
@@ -342,7 +380,9 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
         node = rclpy.create_node("phase9_posture_follow_audit")
         try:
             hashes = active_model(node, sim_bounds)
+            lap("collision_setup")
             collisions = live_collisions(node, dense_q)
+            lap("collision_check")
         finally:
             node.destroy_node()
             rclpy.shutdown()
@@ -438,6 +478,7 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
     }
     arrays = {"source_time_s": t, "position_preview_rad": poses, "target_shoulder_m": actual,
               "actual_shoulder_m": actual, "status": tracked["status"]}
+    lap("metrics")
     return arrays, report
 
 

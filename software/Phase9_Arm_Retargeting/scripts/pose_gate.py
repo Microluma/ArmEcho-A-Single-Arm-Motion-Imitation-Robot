@@ -21,6 +21,8 @@ pre-gate `DiagnosticPreview` behaviour exactly.
 
 from __future__ import annotations
 
+from time import perf_counter
+
 import numpy as np
 
 from human_arm import DiagnosticPreview, measure_arm, normed
@@ -185,7 +187,7 @@ def track_signals(frames, hints, t, image_scale=None, *, side="right", confidenc
                   neutral_frames=NEUTRAL_FRAMES, max_cache_s=MAX_CACHE_S,
                   max_shoulder_rotation_deg=MAX_SHOULDER_DRIFT_DEG,
                   palm_margin=MAX_PALM_DISTANCE, clean_frames=CLEAN_FRAMES,
-                  torso_cache=True, wrist_gate=True):
+                  torso_cache=True, wrist_gate=True, timing=None):
     """Track the wrist displacement through the torso cache and wrist gate.
 
     ``frames`` are the original pose records, ``hints`` are records that may
@@ -193,6 +195,8 @@ def track_signals(frames, hints, t, image_scale=None, *, side="right", confidenc
     Returns a dict of per-frame arrays: signal (N,3, NaN when not tracking),
     status, torso, wrist, segments (N,2,3 direction of upper arm / forearm in
     the torso basis), lengths (N,2, metres) and quality (wrist confidence).
+    When ``timing`` is a list, each frame's gate processing time in seconds is
+    appended to it (measurement only; results are identical either way).
     """
     frames = list(frames)
     hints = list(hints)
@@ -211,7 +215,10 @@ def track_signals(frames, hints, t, image_scale=None, *, side="right", confidenc
                        max_cache_s=max_cache_s, max_shoulder_rotation_deg=max_shoulder_rotation_deg,
                        palm_margin=palm_margin, clean_frames=clean_frames, torso_cache=torso_cache,
                        wrist_gate=bool(wrist_gate and has_hand_hints(hints, side)))
+    timed = timing is not None
     for i, (frame, hint) in enumerate(zip(frames, hints, strict=True)):
+        if timed:
+            frame_start = perf_counter()
         obs = gate.update(frame, hint, t[i], image_scale)
         quality[i] = obs["quality"]
         if obs["signal"] is not None:
@@ -222,6 +229,8 @@ def track_signals(frames, hints, t, image_scale=None, *, side="right", confidenc
         state.append(obs["status"])
         torso_state.append(obs["torso"])
         wrist_state.append(obs["wrist"])
+        if timed:
+            timing.append(perf_counter() - frame_start)
 
     return {
         "signal": signal,
