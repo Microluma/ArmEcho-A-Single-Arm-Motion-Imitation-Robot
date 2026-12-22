@@ -251,7 +251,8 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
 
     frames, t, stages = read_session(session)
     hints, hint_source = find_hints(session, frames)
-    tracked = track_signals(frames, hints, t, image_scale(session))
+    scale = image_scale(session, hints)
+    tracked = track_signals(frames, hints, t, scale)
     valid = tracked["status"] == "tracking"
     segments = tracked["segments"]
     count = len(t)
@@ -382,6 +383,7 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
         **hashes,
         "mapping": "posture_follow",
         "hints": hint_source,
+        "image_size": None if scale is None else [float(x) for x in scale],
         "collision_audit": "moveit" if audit else "skipped",
         "joint_limits_profile": limits,
         "joint_limits_deg": np.rad2deg(joint_limits).tolist(),

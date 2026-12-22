@@ -7,7 +7,7 @@
 
 输入是 `assets/local_validation_01/original.avi`（41 s，1,229 帧，1280×720，标称 30 fps；静止 0–5 / 左右 5–11 / 上下 11–17 / 前后 17–24 / 连续绕臂 24–33 / 短时遮挡 33–41 s）。`original.avi` 与 `capture.json` 是指向原会话的符号链接。
 
-> 公开仓库说明：个人录像原视频及 `original.avi` 符号链接未随仓库分发；`pose_frames.jsonl`、`capture.json`、`preview_summary.json` 与 `local_tcp_preview.npz` 均已包含，可直接用于 MoveIt 状态校验与 RViz 回放。
+> 公开仓库说明：个人录像原视频及 `original.avi` 符号链接未随仓库分发；`pose_frames.jsonl`、`capture.json`、`preview_summary.json` 与 `local_tcp_preview.npz` 均已包含，可直接用于 MoveIt 状态校验与 RViz 回放。离线默认姿态复算（`validate_local_position.py` / `posture_follow_preview.py`）只需 `capture.json` 中的时间戳、分段与 `image_size`（本归档 `[1280, 720]`）：有原视频时优先读取视频帧尺寸，缺视频时回退到该字段；若视频与 `image_size` 都缺失且关键点含手部提示，程序会报错而不是静默关闭二维遮挡门限。
 
 ## 1. 关键点提取（加入右手提示）
 
@@ -33,13 +33,13 @@ cd software/Phase9_Arm_Retargeting
   - 3 Hz 因果一阶低通（丢帧保持），步长窗同 400°/s；`J5 = 0° + s5·Δφ_filtered`，`s5 = +1`（由 FK 数值求导 `dφ_r/dq5 = +1` 得到，不写死）。
   - 883 个跟踪帧更新 J5；手部关键点缺失 / 肘过直的帧保持上一值；`--hold-j5` 可关闭该通道（J5 固定 0°）。
 - **起始姿态**：`q0 = [−14.25, −33.83, −107.67, 6.73, 0.00]°`；方向残差 3.4e-9，限位最小余量 19.5°。
-- **关节限位**：几何预扫边界减 3°：J1 ±177°、J2 −53.31…159.00°、J3 ±177°、J4 −130.44…73.81°、J5 ±177°。
+- **关节限位**：几何预扫边界减 3°：J1 ±177°、J2 −53.31…159.00°、J3 ±177°、J4 −130.44…73.81°、J5 ±177°。来源为 `software/docs/geometry_limit_prescan.md` 的预扫边界减去 3° 裕量，**硬编码**在 `scripts/posture_follow_preview.py` 的 `GEOMETRIC_LIMITS_DEG`，属于模型派生假设而非实测机械限位（待 B2 收敛为唯一配置源）。
 - **校验**：与位置模式相同的 `densify`（≤10 ms、≤0.1°）+ MoveIt `/check_state_validity`（`profile:=simulation`，隔离域 89）。
 
 ## 3. 轨迹与碰撞校验
 
 - 1,229 帧全部回放；1,124 有效跟踪帧；求解失败帧 0。
-- 加密检查 **33,892** 个状态，**0** 碰撞；步长窗生效：手臂 8 帧、J5 4 帧；最大单轴帧差 15.2°、峰值速率 400°/s。
+- 加密检查 **33,892** 个状态，**0** 碰撞；步长窗生效：手臂 8 帧、J5 4 帧（达到配置的步长窗上限 400°/s）；最大单轴帧差 15.2°。
 - 关节范围：J1 −96.09…1.39°、J2 −36.47…28.42°、J3 −151.06…−12.73°、J4 1.80…60.43°、J5 −29.85…37.52°。
 - 前臂滚转：人体增量 −39.3…+43.8°，机器人增量 −29.9…+37.5°；误差中位 0.98° / P95 6.35° / 最大 28.1°（后者为单帧 43° 跳变处的滤波滞后）。
 
@@ -110,7 +110,7 @@ PYTHONPATH="$PWD:$PWD/Phase8_Workspace_Analysis/scripts:$PYTHONPATH" \
 
 - 旧位置模式：`validate_local_position.py <take> --mapping position`（依赖第 2 步的 `wrist_xyz.csv`）。
 - 关掉 J5 滚转：`--hold-j5`；单独运行引擎：`posture_follow_preview.py <take> [--out DIR]`。
-- 默认姿态模式不读 `wrist_xyz.csv`（内部直接跑 `pose_gate.track_signals`），但需要 `capture.json` 的时间戳与分段。
+- 默认姿态模式不读 `wrist_xyz.csv`（内部直接跑 `pose_gate.track_signals`），但需要 `capture.json` 的时间戳与分段。2D 腕点遮挡门限还需要画面尺寸：优先读取 `original.avi` 的帧宽高；原视频不在仓库时回退到 `capture.json` 的 `image_size`（本归档为 `[1280, 720]`），`preview_summary.json` 若记录该字段也会被复用。两者都缺失且关键点含手部提示时会直接报错，不再静默关闭遮挡门限。
 
 ## 7. 产物清单
 

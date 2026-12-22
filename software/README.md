@@ -290,8 +290,12 @@ ros2 run arm5dof_moveit_config plan_simulation --cue reset
 
 ```bash
 cd software
-/usr/bin/python3 -m pytest -q -rs
+# 核心测试需要 urdf_parser_py：加载 ROS 2 Jazzy，或先执行 pip install -e ".[test]"
+source /opt/ros/jazzy/setup.bash
+/usr/bin/python3 -m pytest -q -rs          # 24 passed
 ```
+
+未加载 ROS 时的等价路径：`cd software && python3 -m pip install -e ".[test]" && python3 -m pytest -q -rs`（CI 即走 PyPI 的 `test` extra，预期同为 `24 passed`）。如果既未加载 ROS 也未安装 `urdf_parser_py`，结果为 `18 passed, 1 skipped`（详见下方依赖说明）。
 
 共 **24 个测试函数**，分布在 5 个文件：
 
@@ -307,9 +311,9 @@ cd software
 
 - 基础运行依赖：`numpy`、`PyYAML`（`pyproject.toml` 的 `dependencies`）；`arm5dof.ik` 在模块级导入 `scipy`，用到 `solve_tcp_ik` 时才需要。
 - 测试依赖在 `pyproject.toml` 的 `test` extra：`pytest>=7`、`scipy>=1.10`、`urdf_parser_py`。安装：`pip install -e ".[test]"`。
-- `tests/test_urdf.py` 在模块级执行 `pytest.importorskip("urdf_parser_py")`：**缺该包时整个文件计为 1 个 skip**，不会报错。因此未安装 `urdf_parser_py` 时结果应为 `18 passed, 1 skipped`；安装齐全时为 `24 passed`。
-- 2026-12-21 本机（系统 Python，缺 `urdf_parser_py`）复核：`18 passed, 1 skipped`；v1.5 总记录记录为 24 项全部通过。说明：在已 `source /opt/ros/jazzy/setup.bash` 的终端里，`urdf_parser_py` 会随 ROS 进入 `PYTHONPATH`，此时为 `24 passed`。
-- Phase 9 的回归测试单列，不计入上面的 24 项：`/usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests`（14 项：门限对照 5 + 前臂滚转 / 滤波 9；缺 `cv2` 时遮挡用例跳过，缺归档素材时对照用例跳过）。
+- `tests/test_urdf.py` 在模块级执行 `pytest.importorskip("urdf_parser_py")`：**缺该包时整个文件计为 1 个 skip**，不会报错。因此未安装 `urdf_parser_py` 时结果应为 `18 passed, 1 skipped`；加载 ROS 2 Jazzy（`urdf_parser_py` 随 `PYTHONPATH` 可用）或 `pip install -e ".[test]"` 安装齐全后为 `24 passed`。
+- 2026-12-22 本机复核：`source /opt/ros/jazzy/setup.bash` 后 `24 passed in 0.82s`；不加载 ROS 且未安装 `urdf_parser_py` 时 `18 passed, 1 skipped in 0.72s`。
+- Phase 9 的回归测试单列，不计入上面的 24 项：`/usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests`。当前共 **32 项**：门限 / 尺寸对照 6（`test_pose_gate.py`）+ 前臂滚转 / 滤波 9（`test_posture_roll.py`）+ 实时链路 17（`test_online_safety.py` 5、`test_realtime_bench.py` 4、`test_realtime_engine.py` 3、`test_realtime_node.py` 5）。本地保留被 `.gitignore` 排除的 `assets/local_validation_01/` 等素材时 **32 passed**；公开仓库 / CI 干净检出无这些素材时 **31 passed, 1 skipped**（`test_gated_local_session_matches_archived_result` 跳过）；缺 `cv2` 时依赖它的 2D 遮挡用例另计跳过。
 
 测试覆盖：
 
@@ -329,4 +333,4 @@ cd software
 - `joint_direction_sign`、零位偏移、限位、速度、力矩等都需要在实机组装后校准。
 - 虎口 `tcp` 姿态沿用腕部 `tool0`，尚未结合拳头几何单独标定。
 - 简化碰撞网格用于早期几何检查。正式规划前仍需核对相邻关节接口与真实机械限位。
-- Phase 8/9 的数值结果都基于 v1.5 临时限位、0.30 倍位移缩放和 50°/s 单步上限；实物标定后这几项需要重新确定。
+- Phase 8/9 的数值前提需区分两条路径：旧位置跟随（`--mapping position`）使用 0.30 倍腕位移缩放、50°/s 单步上限与 MoveIt simulation 临时限位；默认姿态模仿（J1–J5）使用几何预扫边界减 3° 的硬编码限位（`posture_follow_preview.py` 的 `GEOMETRIC_LIMITS_DEG`，源自 `docs/geometry_limit_prescan.md`，非实测）与 400°/s 步长窗上限。均属模型/离线假设，实物标定后需要重新确定。

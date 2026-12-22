@@ -1,6 +1,7 @@
 {
   "video": "original.avi",
   "nominal_fps": 30.0,
+  "image_size": [1280, 720],
   "frame_time_ms": [
     0,
     41,

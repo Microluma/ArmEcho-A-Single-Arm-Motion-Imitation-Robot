@@ -89,14 +89,14 @@ def estimate_tracking_lag(robot_dirs, human_dirs, times, *, max_lag_s=0.5):
             "grid_dt_ms": float(dt * 1000.)}
 
 
-def _resolve_image_scale(session, image_scale):
+def _resolve_image_scale(session, image_scale, hints=None):
     if image_scale is not None:
         return np.asarray(image_scale, dtype=np.float32)
     try:
         from analyze_validation_session import image_scale as read_scale
-        return read_scale(Path(session))
-    except Exception:
+    except ImportError:
         return None
+    return read_scale(Path(session), hints)
 
 
 def run_bench(session, *, image_scale=None, speed=1.0, jitter_ms=0.0, drop_rate=0.0,
@@ -111,7 +111,7 @@ def run_bench(session, *, image_scale=None, speed=1.0, jitter_ms=0.0, drop_rate=
         frames = frames[:max_frames]
     if not frames:
         raise ValueError("session has no frames")
-    scale = _resolve_image_scale(session, image_scale)
+    scale = _resolve_image_scale(session, image_scale, frames)
     timings = []
     if engine is None:
         engine = PostureEngine(image_scale=scale, timing=timings)

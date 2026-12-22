@@ -31,10 +31,14 @@
 
 ```bash
 cd software
-python3 -m pip install -e ".[test]"        # 首次
-python3 -m pytest -q -rs                   # 核心 24 项
-python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests   # Phase 9 14 项
+# urdf_parser_py 由 ROS 2 Jazzy 提供，或改用 pip install -e ".[test]"（CI 路径）
+source /opt/ros/jazzy/setup.bash
+/usr/bin/python3 -m pytest -q -rs                   # 核心 24 passed
+/usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests
+# Phase 9：本地素材齐全 32 passed；公开仓库/CI（无本机忽略素材）31 passed, 1 skipped
 ```
+
+- 不加载 ROS 时也可用 `python3 -m pip install -e ".[test]"` 安装 `urdf_parser_py` 等测试依赖；两者都未提供时核心测试为 `18 passed, 1 skipped`。
 
 - 改了 `robot_geometry.yaml` 或 `arm5dof/urdf.py`：重新运行 `python3 tools/generate_urdf.py` 并检查 diff。
 - 改了 `software/ros2_ws/src`：`colcon build --symlink-install --packages-up-to arm5dof_moveit_config` 后确认启动正常。

@@ -14,7 +14,7 @@ import numpy as np
 
 from human_arm import DiagnosticPreview, EDGES, measure_arm, read_frames
 from pose_gate import (CLEAN_FRAMES, MAX_CACHE_S, MAX_PALM_DISTANCE, MAX_SHOULDER_DRIFT_DEG,
-                       track_signals)
+                       has_hand_hints, track_signals)
 
 CONFIDENCE = .60
 ARM = ("right_shoulder", "right_elbow", "right_wrist")
@@ -72,15 +72,50 @@ def find_hints(folder, frames):
     return hints, "hip_recovery/pose_hints.jsonl"
 
 
-def image_scale(folder):
-    """Capture image size for the 2D palm-overlap test, or None when unavailable."""
+def archived_image_size(folder):
+    """Frame size recorded in capture.json or preview_summary.json, if valid."""
+    for name in ("capture.json", "preview_summary.json"):
+        path = folder / name
+        if not path.is_file():
+            continue
+        try:
+            value = json.loads(path.read_text()).get("image_size")
+            size = np.asarray(value, dtype=np.float32)
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            continue
+        if size.shape == (2,) and np.isfinite(size).all() and np.all(size > 0):
+            return size
+    return None
+
+
+def image_scale(folder, hints=None):
+    """Capture image size for the 2D palm-overlap test, or None when unavailable.
+
+    Prefer the source video when present, then the size recorded in
+    capture.json / preview_summary.json.  When neither is available and the
+    hints carry 2D hand detail, raise instead of silently disabling the wrist
+    overlap gate and producing a different set of metrics.
+    """
+    folder = Path(folder)
     video = cv2.VideoCapture(str(folder / "original.avi"))
-    if not video.isOpened():
-        return None
-    scale = np.array([video.get(cv2.CAP_PROP_FRAME_WIDTH), video.get(cv2.CAP_PROP_FRAME_HEIGHT)],
-                     dtype=np.float32)
-    video.release()
-    return scale if np.all(scale > 0) else None
+    if video.isOpened():
+        scale = np.array([video.get(cv2.CAP_PROP_FRAME_WIDTH), video.get(cv2.CAP_PROP_FRAME_HEIGHT)],
+                         dtype=np.float32)
+        video.release()
+        if np.all(scale > 0):
+            return scale
+    else:
+        video.release()
+    archived = archived_image_size(folder)
+    if archived is not None:
+        return archived
+    if hints is not None and has_hand_hints(hints):
+        raise RuntimeError(
+            f"Cannot determine image size for {folder}: original.avi is missing and "
+            "capture.json/preview_summary.json have no image_size. Restore the video or "
+            "record image_size in capture.json; otherwise the 2D wrist-overlap gate would "
+            "be silently disabled.")
+    return None
 
 
 def find_candidates(t, stages, signal, lengths, status):
@@ -236,7 +271,7 @@ def main():
         hint_source = "legacy"
     else:
         hints, hint_source = find_hints(folder, frames)
-        tracked = track_signals(frames, hints, t, image_scale(folder))
+        tracked = track_signals(frames, hints, t, image_scale(folder, hints))
         signal, status = tracked["signal"], tracked["status"]
         lengths, quality = tracked["lengths"], tracked["quality"]
         torso, wrist = tracked["torso"], tracked["wrist"]
