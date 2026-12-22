@@ -136,7 +136,7 @@ ros2 bag record -s mcap -o /tmp/phase9_capture \
 
 ## 关节速度/加速度限与跟踪仿真（RT-06）
 
-`software/config/joint_dynamics.yaml` 由 `arm5dof.dynamics` 读取：J1/J3 为 DM-J4340P-2EC、J2/J4 为 DM-J4340-2EC（空载 52 rpm → 硬速度限 312°/s、额定 36 rpm → 连续 216°/s，加速度假设 1500°/s²），J5 为 DM-J4310-2EC（200 rpm → 1200°/s，加速度假设 3000°/s²，10:1 减速比为假设）；电机实例映射来自记录 v1.5，性能值来自厂家说明书网络检索（随仓库的三份 PDF 只有外形尺寸图），均待实机核对。`simulate_joint_limits.py` 用这些限值对 1,229 帧归档姿态轨迹离线仿真：直接限速 RMSE 3.42°、P95 7.29°、最大 28.81°，误差中位 0°，峰值严格在限内；1 帧前视预测略优（3.32°/6.79°/26.02°），≥2 帧过冲变差；加速度假设减半到 750/1500°/s² 时 RMSE 升到 14.82°，说明加速度而非速度是主导项且必须实测。结论：现阶段直接限速够用，不做复杂预测补偿。完整表与复现见 [data/joint_dynamics/README.md](data/joint_dynamics/README.md)。
+`software/config/joint_dynamics.yaml` 由 `arm5dof.dynamics` 读取：J1/J3 为 DM-J4340P-2EC（手册 V1.1 p6：空载 56 rpm → 硬限 336°/s，额定 36 rpm → 连续 216°/s，加速度假设 1500°/s²）、J2/J4 为 DM-J4340-2EC（手册 V1.0 p8：空载 52 rpm → 硬限 312°/s，连续 216°/s，加速度假设 1500°/s²），J5 为 DM-J4310-2EC（手册 V1.2 p4：空载 200 rpm → 1200°/s，连续 720°/s，加速度假设 3000°/s²）。随仓库的三份 PDF 只有外形尺寸图；性能值来自厂家公开说明书（URL 与页码写入 YAML 的 `source_ref`/`source_url` 并被单测校验），电机实例→型号映射由 CAD 导入文件名/高度推断（`mapping_source: cad_inferred`），均待铭牌与实机核对。`simulate_joint_limits.py` 用这些限值对 1,229 帧归档姿态轨迹离线仿真：直接限速 RMSE 3.59°、P95 7.48°、最大 35.69°、误差中位 0°、速度饱和 6 帧/加速度饱和 821 帧，峰值严格在限内；1 帧前视 P95/最大略低（3.60°/7.15°/31.40°）但 RMSE 不降，≥2 帧过冲变差；加速度假设减半到 750/1500°/s² 时直接限速 RMSE 升到 14.24°（H1 16.16°），说明加速度而非速度是主导项且必须实测。结论：未触发阈值（速度饱和 >5%、P95 >10° 或滞后 ≥33 ms），现阶段直接限速够用，不做预测补偿。完整表与复现见 [data/joint_dynamics/README.md](data/joint_dynamics/README.md)。
 
 ## J5 前臂滚转 One-Euro 滤波（RT-05）
 
