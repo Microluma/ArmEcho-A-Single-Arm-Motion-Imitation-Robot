@@ -9,7 +9,7 @@ sys.path.insert(0, str(PHASE9 / "scripts"))
 sys.path.insert(0, str(PHASE9.parent))
 sys.path.insert(0, str(PHASE9.parent / "Phase8_Workspace_Analysis/scripts"))
 
-from posture_follow_preview import elbow_straight_q4
+from posture_follow_preview import elbow_straight_q4, transform_torso_segment
 from realtime_engine import ShapeKinematics
 from workspace_core import audited_model
 
@@ -30,12 +30,14 @@ def test_elbow_straight_is_collinear_and_branch_boundary():
             assert bend > 0.10
 
 
-def test_mirror_and_front_flip_are_orthogonal_transformations():
-    # Mirror (x -> -x) followed by a 180 deg base-yaw turn (x, y -> -x, -y)
-    # maps a right-arm target to the left-arm target facing the robot front.
-    upper = np.array([0.4, 0.7, -0.5])
-    upper /= np.linalg.norm(upper)
-    mirrored = upper * np.array([-1.0, 1.0, 1.0])
-    turned = mirrored * np.array([-1.0, -1.0, 1.0])
-    assert np.allclose(turned, upper * np.array([1.0, -1.0, 1.0]))
-    assert np.isclose(np.linalg.norm(turned), 1.0)
+def test_mirror_and_front_flip_preserve_up_direction():
+    # A right arm raised up/forward must stay upward after mirroring to the
+    # left arm and turning to the robot front: only hands change, never up.
+    target = np.array([[0.65, 0.58, 0.49], [0.1, 0.9, 0.3]])
+    mirrored = transform_torso_segment(target, mirror=True)
+    assert np.allclose(mirrored[:, 0], [-0.65, -0.1])
+    assert np.allclose(mirrored[:, 2], target[:, 2])
+    front = transform_torso_segment(target, mirror=True, front_flip=True)
+    assert np.allclose(front, target * np.array([1.0, -1.0, 1.0]))
+    assert np.allclose(transform_torso_segment(target, mirror=False, front_flip=True),
+                       target * np.array([-1.0, -1.0, 1.0]))

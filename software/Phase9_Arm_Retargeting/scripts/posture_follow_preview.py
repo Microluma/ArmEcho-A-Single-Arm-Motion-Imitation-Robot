@@ -62,6 +62,22 @@ def settings():
     return preview, phase8["upright_display"]
 
 
+def transform_torso_segment(segment, *, mirror=False, front_flip=False):
+    """Map a torso-frame (right, forward, up) direction pair to the target frame.
+
+    ``mirror`` reflects left-right (right arm -> left arm).  ``front_flip``
+    turns 180 deg about the vertical (up) axis so human forward maps to the
+    robot front; it must never flip the up axis (doing the turn in base_link
+    coordinates would roll about display-y instead and invert up/down).
+    """
+    out = np.array(segment, dtype=float, copy=True)
+    if mirror:
+        out[:, 0] *= -1.0
+    if front_flip:
+        out[:, :2] *= -1.0
+    return out
+
+
 def elbow_straight_q4(shape):
     """J4 angle (rad) at which the upper arm and forearm links are collinear."""
     from scipy.optimize import minimize_scalar
@@ -323,17 +339,8 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
     targets = np.full((count, 2, 3), np.nan)
     for i in range(count):
         if np.isfinite(segments[i, 0]).all():
-            segment = segments[i]
-            if mirror:
-                segment = segment.copy()
-                segment[:, 0] *= -1.0
-            vector = display.inv().apply(segment)
-            if front_flip:
-                # Robot front is opposite the arm's current reach direction:
-                # turn the target 180 deg about the robot vertical/base yaw axis.
-                vector = vector.copy()
-                vector[:, :2] *= -1.0
-            targets[i] = vector
+            segment = transform_torso_segment(segments[i], mirror=mirror, front_flip=front_flip)
+            targets[i] = display.inv().apply(segment)
     ok = valid & np.isfinite(targets[:, 0, 0])
 
     first = int(np.flatnonzero(valid)[0])
