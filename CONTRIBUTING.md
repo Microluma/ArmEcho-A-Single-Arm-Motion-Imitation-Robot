@@ -35,7 +35,7 @@ cd software
 source /opt/ros/jazzy/setup.bash
 /usr/bin/python3 -m pytest -q -rs                   # 核心 33 passed（未装 urdf_parser_py 时 27 passed, 1 skipped）
 /usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests
-# Phase 9 共 45 项：本地素材齐全 44 passed, 1 skipped（缺 rclpy）；公开仓库/CI 无忽略素材 43 passed, 2 skipped
+# Phase 9 共 51 项：本地素材齐全 50 passed, 1 skipped（缺 rclpy）；公开仓库/CI 无忽略素材 49 passed, 2 skipped
 ```
 
 - 不加载 ROS 时也可用 `python3 -m pip install -e ".[test]"` 安装 `urdf_parser_py` 等测试依赖；两者都未提供时核心测试为 `27 passed, 1 skipped`。

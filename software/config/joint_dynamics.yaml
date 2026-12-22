@@ -1,0 +1,69 @@
+# Joint velocity / acceleration limits derived from the Damiao joint motors
+# (Phase 9 RT-06).  Loaded by arm5dof.dynamics and consumed by
+# Phase9_Arm_Retargeting/scripts/simulate_joint_limits.py.
+#
+# Provenance: the PDFs in references/motor_datasheets/ are OUTLINE DRAWINGS
+# only (dimensions); they carry no speed/torque ratings.  Speed ratings below
+# come from the vendor instruction manuals found online (2026-12-22):
+#   DM-J4340-2EC / DM-J4340P-2EC: rated 36 rpm, no-load max 52 rpm, gear 40:1
+#   DM-J4310-2EC:                  rated 120 rpm, no-load max 200 rpm
+# The J4310 gear ratio (10:1) and every acceleration limit are engineering
+# ASSUMPTIONS: the manuals do not state acceleration and the CAD motor-instance
+# -> exact model mapping (799/899) is inferred.  Re-check against nameplates
+# and a physical step test before using these numbers as hard machine limits.
+
+schema: arm5dof.dynamics/1
+robot: arm_5dof
+joint_order: [J1, J2, J3, J4, J5]
+
+motors:
+  DM-J4340-2EC:
+    gear_ratio: 40
+    pole_pairs: 14
+    rated_speed_rpm: 36
+    no_load_speed_rpm: 52
+    source: vendor_manual
+  DM-J4340P-2EC:
+    gear_ratio: 40
+    pole_pairs: 14
+    rated_speed_rpm: 36
+    no_load_speed_rpm: 52
+    source: vendor_manual_plus_assumed_model_mapping
+  DM-J4310-2EC:
+    gear_ratio: 10
+    pole_pairs: 14
+    rated_speed_rpm: 120
+    no_load_speed_rpm: 200
+    source: vendor_manual_plus_assumed_gear_ratio
+
+joints:
+  J1:
+    motor: DM-J4340P-2EC
+    motor_instance: "899电机-1"
+    output_link: link1
+    acceleration_limit_deg_s2: 1500
+    acceleration_source: assumption
+  J2:
+    motor: DM-J4340-2EC
+    motor_instance: "799电机-1"
+    output_link: link2
+    acceleration_limit_deg_s2: 1500
+    acceleration_source: assumption
+  J3:
+    motor: DM-J4340P-2EC
+    motor_instance: "899电机-2"
+    output_link: link3
+    acceleration_limit_deg_s2: 1500
+    acceleration_source: assumption
+  J4:
+    motor: DM-J4340-2EC
+    motor_instance: "799电机-3"
+    output_link: link4
+    acceleration_limit_deg_s2: 1500
+    acceleration_source: assumption
+  J5:
+    motor: DM-J4310-2EC
+    motor_instance: "599电机-2"
+    output_link: link5
+    acceleration_limit_deg_s2: 3000
+    acceleration_source: assumption
