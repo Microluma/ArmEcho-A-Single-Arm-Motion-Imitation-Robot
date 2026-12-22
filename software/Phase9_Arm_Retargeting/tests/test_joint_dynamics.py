@@ -29,17 +29,59 @@ def test_config_matches_motor_table_and_derives_speed_limits():
         "DM-J4340P-2EC", "DM-J4340-2EC", "DM-J4340P-2EC", "DM-J4340-2EC", "DM-J4310-2EC"]
     assert [model.joints[j].motor_instance for j in JOINT_ORDER] == [
         "899电机-1", "799电机-1", "899电机-2", "799电机-3", "599电机-2"]
-    np.testing.assert_allclose(model.velocity_limits_deg_s(), [312, 312, 312, 312, 1200])
+    # 4340P: 56 rpm no-load (manual V1.1 p6) -> 336 deg/s; 4340: 52 rpm -> 312 deg/s;
+    # J4310: 200 rpm -> 1200 deg/s.
+    np.testing.assert_allclose(model.velocity_limits_deg_s(), [336, 312, 336, 312, 1200])
     np.testing.assert_allclose(model.continuous_velocity_limits_deg_s(), [216, 216, 216, 216, 720])
     np.testing.assert_allclose(model.acceleration_limits_deg_s2(), [1500, 1500, 1500, 1500, 3000])
     assert model.motors["DM-J4340-2EC"].gear_ratio == 40
+    assert model.motors["DM-J4340P-2EC"].no_load_speed_rpm == 56
+    assert model.motors["DM-J4340P-2EC"].rated_torque_nm == 14
+    assert model.motors["DM-J4340P-2EC"].peak_torque_nm == 40
+    assert model.motors["DM-J4310-2EC"].gear_ratio == 10
     assert model.motors["DM-J4310-2EC"].no_load_speed_rpm * 6 == 1200
+    assert model.motors["DM-J4310-2EC"].rated_torque_nm == 3.5
+
+
+def test_every_limit_has_provenance_fields():
+    model = load_dynamics()
+    for name, motor in model.motors.items():
+        assert motor.source in ("vendor_manual", "vendor_manual_plus_assumed_instance_mapping")
+        assert motor.source_ref and "p" in motor.source_ref, name
+        assert motor.source_url.startswith("http"), name
+        assert motor.rated_voltage_v == 24
+        assert 0 < motor.rated_phase_current_a <= motor.peak_phase_current_a
+        assert 0 < motor.rated_torque_nm <= motor.peak_torque_nm
+    for joint_name, joint in model.joints.items():
+        assert joint.velocity_source == "datasheet", joint_name
+        assert joint.acceleration_source == "assumption", joint_name
+        assert joint.mapping_source == "cad_inferred", joint_name
 
 
 def test_loader_rejects_wrong_schema(tmp_path):
     path = tmp_path / "bad.yaml"
     path.write_text("schema: nope\njoint_order: [J1, J2, J3, J4, J5]\n", encoding="utf-8")
     with pytest.raises(ValueError):
+        load_dynamics(path)
+
+
+def test_loader_requires_provenance_fields(tmp_path):
+    import yaml
+    from arm5dof.dynamics import DEFAULT_DYNAMICS_PATH
+
+    data = yaml.safe_load(DEFAULT_DYNAMICS_PATH.read_text(encoding="utf-8"))
+    broken = yaml.safe_load(yaml.safe_dump(data))
+    del broken["motors"]["DM-J4340-2EC"]["source_ref"]
+    path = tmp_path / "missing_source.yaml"
+    path.write_text(yaml.safe_dump(broken, allow_unicode=True), encoding="utf-8")
+    with pytest.raises(ValueError, match="source_ref"):
+        load_dynamics(path)
+
+    broken = yaml.safe_load(yaml.safe_dump(data))
+    broken["joints"]["J1"]["acceleration_source"] = "measured"
+    path = tmp_path / "bad_source.yaml"
+    path.write_text(yaml.safe_dump(broken, allow_unicode=True), encoding="utf-8")
+    with pytest.raises(ValueError, match="acceleration_source"):
         load_dynamics(path)
 
 
@@ -58,6 +100,9 @@ def test_limiter_respects_speed_and_acceleration_bounds_with_variable_dt():
         assert np.all(np.abs(v[1:]) <= vmax + 1e-9)
         accel = np.diff(v, axis=0) / np.diff(times)[:, None]
         assert np.all(np.abs(accel) <= amax + 1e-6)
+        # Integration correctness: q[i] - q[i-1] == v[i] * dt for every frame.
+        np.testing.assert_allclose(np.diff(q, axis=0), v[1:] * np.diff(times)[:, None],
+                                   atol=1e-9)
 
 
 def test_limiter_tracks_feasible_reference_exactly():
@@ -85,6 +130,21 @@ def test_predictive_lookahead_reduces_error_on_saturating_motion():
     assert pred["error_p95_deg"] < direct["error_p95_deg"]
     assert pred["max_speed_ratio"] <= 1.0 + 1e-9
     assert pred["max_accel_ratio"] <= 1.0 + 1e-4
+    assert direct["saturated_speed_frames"] > 0
+    assert direct["saturated_accel_frames"] > 0
+    assert all(j["saturated_speed_frames"] > 0 for j in direct["per_joint"].values())
+
+
+def test_feasible_reference_reports_no_saturation():
+    times = np.arange(0., 2.0, 1 / 30.)
+    q_ref = (10 * np.sin(2 * np.pi * 0.5 * times))[:, None]
+    vmax = np.array([400.])
+    amax = np.array([5000.])
+    q, v = limit_command(times, q_ref, vmax, amax, mode="direct")
+    result = score(times, q_ref, q, v, vmax, amax)
+    assert result["saturated_speed_frames"] == 0
+    assert result["saturated_accel_frames"] == 0
+    assert result["error_max_deg"] < 1.0
 
 
 def test_limiter_rejects_bad_inputs():

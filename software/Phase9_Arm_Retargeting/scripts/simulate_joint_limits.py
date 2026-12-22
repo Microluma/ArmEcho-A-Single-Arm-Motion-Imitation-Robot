@@ -91,6 +91,12 @@ def score(times, q_ref, q_cmd, v_cmd, vmax, amax):
     err = np.abs(q_cmd - q_ref)
     dt = np.diff(t)[:, None]
     accel = np.diff(v_cmd, axis=0) / np.maximum(dt, 1e-4)
+    sat_speed = np.abs(v_cmd) >= (np.asarray(vmax, dtype=float) - 1e-6)
+    sat_accel = np.abs(accel) >= (np.asarray(amax, dtype=float) - 1e-6)
+    # sat_accel has one fewer row than the command (first frame has no accel).
+    frame_sat_speed = sat_speed.any(axis=1)
+    frame_sat_accel = np.vstack([np.zeros((1, sat_accel.shape[1]), dtype=bool), sat_accel])
+    frame_delta = np.abs(np.diff(q_cmd, axis=0))
     per_joint = {}
     names = JOINT_ORDER if err.shape[1] == len(JOINT_ORDER) else tuple(f"J{j + 1}" for j in range(err.shape[1]))
     for j, name in enumerate(names):
@@ -102,6 +108,10 @@ def score(times, q_ref, q_cmd, v_cmd, vmax, amax):
             "lag_ms": float(_time_shift_lag_ms(t, q_ref[:, [j]], q_cmd[:, [j]])),
             "peak_speed_deg_s": float(np.abs(v_cmd[:, j]).max()),
             "peak_accel_deg_s2": float(np.abs(accel[:, j]).max()),
+            "accel_rms_deg_s2": float(np.sqrt(np.mean(accel[:, j] ** 2))),
+            "frame_delta_p95_deg": float(np.percentile(frame_delta[:, j], 95)),
+            "saturated_speed_frames": int(sat_speed[:, j].sum()),
+            "saturated_accel_frames": int(sat_accel[:, j].sum()),
         }
     return {
         "rmse_deg": float(np.sqrt(np.mean(err ** 2))),
@@ -111,6 +121,10 @@ def score(times, q_ref, q_cmd, v_cmd, vmax, amax):
         "lag_ms": float(_time_shift_lag_ms(t, q_ref, q_cmd)),
         "peak_speed_deg_s": float(np.abs(v_cmd).max(axis=0).max()),
         "peak_accel_deg_s2": float(np.abs(accel).max()),
+        "accel_rms_deg_s2": float(np.sqrt(np.mean(accel ** 2))),
+        "frame_delta_p95_deg": float(np.percentile(frame_delta, 95)),
+        "saturated_speed_frames": int(frame_sat_speed.sum()),
+        "saturated_accel_frames": int(frame_sat_accel.any(axis=1).sum()),
         "max_speed_ratio": float(np.max(np.abs(v_cmd) / vmax)),
         "max_accel_ratio": float(np.max(np.abs(accel) / amax)),
         "per_joint": per_joint,
@@ -167,6 +181,19 @@ def evaluate(session=DEFAULT_SESSION, *, horizons=(1, 2, 3, 5),
             "continuous_velocity_deg_s": [float(x) for x in vcont],
             "acceleration_limit_deg_s2": [float(x) for x in amax],
             "motors": {j: model.joints[j].motor for j in JOINT_ORDER},
+            "provenance": {
+                j: {
+                    "motor": model.joints[j].motor,
+                    "motor_instance": model.joints[j].motor_instance,
+                    "mapping_source": model.joints[j].mapping_source,
+                    "velocity_source": model.joints[j].velocity_source,
+                    "motor_source": model.motors[model.joints[j].motor].source,
+                    "source_ref": model.motors[model.joints[j].motor].source_ref,
+                    "source_url": model.motors[model.joints[j].motor].source_url,
+                    "acceleration_source": model.joints[j].acceleration_source,
+                }
+                for j in JOINT_ORDER
+            },
         },
         "reference": reference_stats(times, q_ref, vmax, vcont, amax),
         "strategies": {},
@@ -209,7 +236,10 @@ def main():
                        velocity_mode=args.velocity_mode)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    compact = {k: {m: v[m] for m in ("rmse_deg", "error_p95_deg", "error_max_deg", "lag_ms")}
+    metrics = ("rmse_deg", "error_median_deg", "error_p95_deg", "error_max_deg", "lag_ms",
+               "saturated_speed_frames", "saturated_accel_frames", "accel_rms_deg_s2",
+               "frame_delta_p95_deg")
+    compact = {k: {m: v[m] for m in metrics}
                for k, v in summary["strategies"].items()}
     print(json.dumps({"limits": summary["limits"], "strategies": compact}, indent=2))
 
