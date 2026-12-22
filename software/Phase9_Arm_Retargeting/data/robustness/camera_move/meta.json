@@ -1,0 +1,15 @@
+{
+  "variant": "camera_move",
+  "description": "相机移动：滑动裁剪 + 缩放 0.76×0.84",
+  "frames": 112,
+  "image_size": [
+    848,
+    478
+  ],
+  "fps": 25.0,
+  "duration_s": 4.48,
+  "source": "training_video (desensitized landmarks only; source video not committed)",
+  "derivation": "synthetic worst-case transform applied to a 4.5 s training clip",
+  "inference_ms_median": 7.5528835,
+  "inference_ms_p95": 14.809897249999993
+}

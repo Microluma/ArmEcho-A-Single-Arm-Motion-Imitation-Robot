@@ -1,0 +1,453 @@
+{
+  "root": "/home/rog/newworkspace/armecho-latency-comp/software/Phase9_Arm_Retargeting/data/robustness",
+  "sessions": {
+    "alt_clip": {
+      "variant": "alt_clip",
+      "description": "换片段/场景：另一段训练视频同一时长",
+      "frames": 112,
+      "image_size": [
+        848.0,
+        478.0
+      ],
+      "latency_ms": {
+        "inference": {
+          "n": 112,
+          "median_ms": 7.565256,
+          "p95_ms": 15.812473099999997,
+          "max_ms": 27.329694
+        },
+        "engine": {
+          "n": 112,
+          "median_ms": 3.062175000195566,
+          "p95_ms": 3.613361699899542,
+          "max_ms": 1496.6537300006166
+        },
+        "combined_estimate": {
+          "n": 112,
+          "median_ms": 10.561049999245686,
+          "p95_ms": 18.38655520065656,
+          "max_ms": 1512.5968270006167
+        }
+      },
+      "continuity": {
+        "frames": 112,
+        "tracking_frames": 101,
+        "tracking_fraction": 0.9017857142857143,
+        "status_counts": {
+          "calibrating": 11,
+          "tracking": 101
+        },
+        "tracking_segments": 1,
+        "longest_tracking_s": 4.0,
+        "first_tracking_time_s": 0.44,
+        "recovery_count": 0,
+        "recovery_s": {
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "longest_gap_s": 0.0
+      },
+      "solver_failed_frames": 0,
+      "similarity": {
+        "definition": "per frame clip(1 - |error| / 90 deg, 0, 1) averaged; full = mean(upper, forearm, elbow, roll)",
+        "upper": 0.9999998082080395,
+        "forearm": 0.9999997729928309,
+        "elbow": 0.999999876601701,
+        "arm_shape": 0.9999998192675238,
+        "roll": 0.9839647570404398,
+        "full": 0.9959910537107528,
+        "upper_error_median_deg": 1.344524082641768e-05,
+        "forearm_error_median_deg": 1.599544413577957e-05,
+        "elbow_error_median_deg": 8.745820238686974e-06,
+        "roll_error_median_deg": 1.2352274267016696,
+        "frames": 101
+      }
+    },
+    "camera_move": {
+      "variant": "camera_move",
+      "description": "相机移动：滑动裁剪 + 缩放 0.76×0.84",
+      "frames": 112,
+      "image_size": [
+        848.0,
+        478.0
+      ],
+      "latency_ms": {
+        "inference": {
+          "n": 112,
+          "median_ms": 7.5528835,
+          "p95_ms": 14.809897249999993,
+          "max_ms": 28.818779
+        },
+        "engine": {
+          "n": 112,
+          "median_ms": 3.0390309993890696,
+          "p95_ms": 8.9414708500044,
+          "max_ms": 1517.1358299994608
+        },
+        "combined_estimate": {
+          "n": 112,
+          "median_ms": 10.750804000536693,
+          "p95_ms": 21.500304500079494,
+          "max_ms": 1524.531233999461
+        }
+      },
+      "continuity": {
+        "frames": 112,
+        "tracking_frames": 101,
+        "tracking_fraction": 0.9017857142857143,
+        "status_counts": {
+          "calibrating": 11,
+          "tracking": 101
+        },
+        "tracking_segments": 1,
+        "longest_tracking_s": 4.0,
+        "first_tracking_time_s": 0.44,
+        "recovery_count": 0,
+        "recovery_s": {
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "longest_gap_s": 0.0
+      },
+      "solver_failed_frames": 0,
+      "similarity": {
+        "definition": "per frame clip(1 - |error| / 90 deg, 0, 1) averaged; full = mean(upper, forearm, elbow, roll)",
+        "upper": 0.9896228338082756,
+        "forearm": 0.9939274921596865,
+        "elbow": 0.9914219330944918,
+        "arm_shape": 0.9916574196874847,
+        "roll": 0.977697999630578,
+        "full": 0.988167564673258,
+        "upper_error_median_deg": 1.8899085298673496e-05,
+        "forearm_error_median_deg": 1.8879790668529747e-05,
+        "elbow_error_median_deg": 1.4088571649750747e-05,
+        "roll_error_median_deg": 1.5939574306092652,
+        "frames": 101
+      }
+    },
+    "dark": {
+      "variant": "dark",
+      "description": "暗光：亮度 ×0.42",
+      "frames": 112,
+      "image_size": [
+        848.0,
+        478.0
+      ],
+      "latency_ms": {
+        "inference": {
+          "n": 112,
+          "median_ms": 8.649682,
+          "p95_ms": 16.559859649999996,
+          "max_ms": 26.592346
+        },
+        "engine": {
+          "n": 112,
+          "median_ms": 0.1248399994437932,
+          "p95_ms": 4.500601300060224,
+          "max_ms": 2268.4130029992957
+        },
+        "combined_estimate": {
+          "n": 112,
+          "median_ms": 9.132455999620754,
+          "p95_ms": 18.1493397495201,
+          "max_ms": 2276.954910999296
+        }
+      },
+      "continuity": {
+        "frames": 112,
+        "tracking_frames": 31,
+        "tracking_fraction": 0.2767857142857143,
+        "status_counts": {
+          "arm_low_confidence": 23,
+          "calibrating": 23,
+          "tracking": 31,
+          "wrist_low_confidence": 35
+        },
+        "tracking_segments": 1,
+        "longest_tracking_s": 1.2,
+        "first_tracking_time_s": 1.84,
+        "recovery_count": 0,
+        "recovery_s": {
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "longest_gap_s": 0.0
+      },
+      "solver_failed_frames": 0,
+      "similarity": {
+        "definition": "per frame clip(1 - |error| / 90 deg, 0, 1) averaged; full = mean(upper, forearm, elbow, roll)",
+        "upper": 0.9878584822647827,
+        "forearm": 0.9997821801664694,
+        "elbow": 0.994246286846792,
+        "arm_shape": 0.9939623164260146,
+        "roll": null,
+        "full": 0.9939623164260146,
+        "upper_error_median_deg": 9.40585806907297e-05,
+        "forearm_error_median_deg": 6.74048751463708e-05,
+        "elbow_error_median_deg": 2.304857965995666e-05,
+        "roll_error_median_deg": null,
+        "frames": 31
+      }
+    },
+    "fast_2x": {
+      "variant": "fast_2x",
+      "description": "快速动作：2× 变速（跳帧）",
+      "frames": 112,
+      "image_size": [
+        848.0,
+        478.0
+      ],
+      "latency_ms": {
+        "inference": {
+          "n": 112,
+          "median_ms": 8.8835245,
+          "p95_ms": 18.139718399999992,
+          "max_ms": 28.259328
+        },
+        "engine": {
+          "n": 112,
+          "median_ms": 3.012418000253092,
+          "p95_ms": 4.425621799782671,
+          "max_ms": 1409.4185389985796
+        },
+        "combined_estimate": {
+          "n": 112,
+          "median_ms": 11.67761850022855,
+          "p95_ms": 21.00826755018246,
+          "max_ms": 1421.8924059985795
+        }
+      },
+      "continuity": {
+        "frames": 112,
+        "tracking_frames": 101,
+        "tracking_fraction": 0.9017857142857143,
+        "status_counts": {
+          "calibrating": 11,
+          "tracking": 101
+        },
+        "tracking_segments": 1,
+        "longest_tracking_s": 4.0,
+        "first_tracking_time_s": 0.44,
+        "recovery_count": 0,
+        "recovery_s": {
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "longest_gap_s": 0.0
+      },
+      "solver_failed_frames": 0,
+      "similarity": {
+        "definition": "per frame clip(1 - |error| / 90 deg, 0, 1) averaged; full = mean(upper, forearm, elbow, roll)",
+        "upper": 0.981879138118727,
+        "forearm": 0.9862144045163952,
+        "elbow": 0.9897975929101311,
+        "arm_shape": 0.9859637118484178,
+        "roll": 0.9806771395694979,
+        "full": 0.9846420687786878,
+        "upper_error_median_deg": 1.2194326777763662e-05,
+        "forearm_error_median_deg": 1.2460416145305404e-05,
+        "elbow_error_median_deg": 8.190332447810533e-06,
+        "roll_error_median_deg": 0.9292298768979776,
+        "frames": 101
+      }
+    },
+    "long_occlusion": {
+      "variant": "long_occlusion",
+      "description": "长时间遮挡：0.9–2.4 s 中央区域整块遮挡",
+      "frames": 112,
+      "image_size": [
+        848.0,
+        478.0
+      ],
+      "latency_ms": {
+        "inference": {
+          "n": 112,
+          "median_ms": 7.585355,
+          "p95_ms": 17.324676299999993,
+          "max_ms": 29.184162
+        },
+        "engine": {
+          "n": 112,
+          "median_ms": 2.5436815003558877,
+          "p95_ms": 4.1306479010927415,
+          "max_ms": 1482.6735930000723
+        },
+        "combined_estimate": {
+          "n": 112,
+          "median_ms": 10.654559498978767,
+          "p95_ms": 18.623848700314227,
+          "max_ms": 1489.8075840000722
+        }
+      },
+      "continuity": {
+        "frames": 112,
+        "tracking_frames": 65,
+        "tracking_fraction": 0.5803571428571429,
+        "status_counts": {
+          "calibrating": 11,
+          "torso_degenerate": 2,
+          "tracking": 65,
+          "wrist_low_confidence": 28,
+          "wrist_reacquiring": 6
+        },
+        "tracking_segments": 5,
+        "longest_tracking_s": 1.9200000000000004,
+        "first_tracking_time_s": 0.44,
+        "recovery_count": 4,
+        "recovery_s": {
+          "median": 0.12000000000000005,
+          "p95": 1.0719999999999996,
+          "max": 1.24
+        },
+        "longest_gap_s": 1.24
+      },
+      "solver_failed_frames": 0,
+      "similarity": {
+        "definition": "per frame clip(1 - |error| / 90 deg, 0, 1) averaged; full = mean(upper, forearm, elbow, roll)",
+        "upper": 0.9668252032302321,
+        "forearm": 0.947856667336724,
+        "elbow": 0.9843478295973499,
+        "arm_shape": 0.966343233388102,
+        "roll": 0.9240811763893332,
+        "full": 0.9557777191384098,
+        "upper_error_median_deg": 1.45392412910642e-05,
+        "forearm_error_median_deg": 1.8070981951380476e-05,
+        "elbow_error_median_deg": 8.301622852258106e-06,
+        "roll_error_median_deg": 0.9925084787503522,
+        "frames": 65
+      }
+    },
+    "normal_fencing": {
+      "variant": "normal_fencing",
+      "description": "正常光照、正面全身实战姿势片段（基线）",
+      "frames": 112,
+      "image_size": [
+        848.0,
+        478.0
+      ],
+      "latency_ms": {
+        "inference": {
+          "n": 112,
+          "median_ms": 7.5791319999999995,
+          "p95_ms": 15.773965349999987,
+          "max_ms": 36.761694
+        },
+        "engine": {
+          "n": 112,
+          "median_ms": 3.073755000514211,
+          "p95_ms": 3.6059303001820804,
+          "max_ms": 1494.0589699999691
+        },
+        "combined_estimate": {
+          "n": 112,
+          "median_ms": 10.628384000847475,
+          "p95_ms": 18.153481849603597,
+          "max_ms": 1501.3735549999692
+        }
+      },
+      "continuity": {
+        "frames": 112,
+        "tracking_frames": 101,
+        "tracking_fraction": 0.9017857142857143,
+        "status_counts": {
+          "calibrating": 11,
+          "tracking": 101
+        },
+        "tracking_segments": 1,
+        "longest_tracking_s": 4.0,
+        "first_tracking_time_s": 0.44,
+        "recovery_count": 0,
+        "recovery_s": {
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "longest_gap_s": 0.0
+      },
+      "solver_failed_frames": 0,
+      "similarity": {
+        "definition": "per frame clip(1 - |error| / 90 deg, 0, 1) averaged; full = mean(upper, forearm, elbow, roll)",
+        "upper": 0.9999998082080395,
+        "forearm": 0.9999997729928309,
+        "elbow": 0.999999876601701,
+        "arm_shape": 0.9999998192675238,
+        "roll": 0.9839647570404398,
+        "full": 0.9959910537107528,
+        "upper_error_median_deg": 1.344524082641768e-05,
+        "forearm_error_median_deg": 1.599544413577957e-05,
+        "elbow_error_median_deg": 8.745820238686974e-06,
+        "roll_error_median_deg": 1.2352274267016696,
+        "frames": 101
+      }
+    },
+    "turn_foreshortened": {
+      "variant": "turn_foreshortened",
+      "description": "侧身/转身近似：水平压缩 0.58 模拟透视缩短",
+      "frames": 112,
+      "image_size": [
+        848.0,
+        478.0
+      ],
+      "latency_ms": {
+        "inference": {
+          "n": 112,
+          "median_ms": 8.63362,
+          "p95_ms": 20.1162926,
+          "max_ms": 27.463816
+        },
+        "engine": {
+          "n": 112,
+          "median_ms": 3.6822379997829557,
+          "p95_ms": 6.866021399764576,
+          "max_ms": 1258.1395690012869
+        },
+        "combined_estimate": {
+          "n": 112,
+          "median_ms": 13.362551499718451,
+          "p95_ms": 25.04210520051851,
+          "max_ms": 1267.2811100012868
+        }
+      },
+      "continuity": {
+        "frames": 112,
+        "tracking_frames": 78,
+        "tracking_fraction": 0.6964285714285714,
+        "status_counts": {
+          "arm_low_confidence": 11,
+          "calibrating": 11,
+          "no_pose": 12,
+          "tracking": 78
+        },
+        "tracking_segments": 1,
+        "longest_tracking_s": 3.08,
+        "first_tracking_time_s": 1.36,
+        "recovery_count": 0,
+        "recovery_s": {
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "longest_gap_s": 0.0
+      },
+      "solver_failed_frames": 0,
+      "similarity": {
+        "definition": "per frame clip(1 - |error| / 90 deg, 0, 1) averaged; full = mean(upper, forearm, elbow, roll)",
+        "upper": 0.941762388236459,
+        "forearm": 0.9275379254724749,
+        "elbow": 0.9588094918706361,
+        "arm_shape": 0.9427032685265234,
+        "roll": 0.9370550725443674,
+        "full": 0.9412912195309844,
+        "upper_error_median_deg": 0.19155165484221856,
+        "forearm_error_median_deg": 9.362528986854503e-05,
+        "elbow_error_median_deg": 0.003895899505415912,
+        "roll_error_median_deg": 3.397690439417886,
+        "frames": 78
+      }
+    }
+  }
+}
