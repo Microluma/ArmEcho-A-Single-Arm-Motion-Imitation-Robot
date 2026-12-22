@@ -14,6 +14,7 @@ from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 import yaml
 
+from arm5dof.limits import load_limits, simulation_bounds_array
 from arm5dof.poe import forward_kinematics, space_jacobian
 from collision_filter import live_collisions
 from human_arm import read_frames
@@ -68,7 +69,7 @@ def recorded_path(model, tcp, bounds, cfg, display):
                             neutral_frames=cfg["neutral_frames"])
     q = np.deg2rad(cfg["reference_q_deg"])
     anchor = tcp_position(model, tcp, q)
-    margin = np.deg2rad(cfg["joint_limit_margin_deg"])
+    margin = np.deg2rad(load_limits().safety_margin.value)
     lower_stop = bounds[:, 0] + margin
     upper_stop = bounds[:, 1] - margin
     if np.any(q <= lower_stop) or np.any(q >= upper_stop):
@@ -144,8 +145,7 @@ def main():
     cfg, upright = rescale_settings()
     display = Rotation.from_euler("xyz", upright["rpy_rad"])
     model, tcp = audited_model()
-    with np.load(WORKSPACE / "data/joint_samples/sobol.npz") as f:
-        bounds = f["limits_rad"]
+    bounds = simulation_bounds_array()
     t, q, target, status, clamped = recorded_path(model, tcp, bounds, cfg, display)
     actual, _ = evaluate_batch(model, tcp, q)
     dense_t, dense_q = densify(t, q)

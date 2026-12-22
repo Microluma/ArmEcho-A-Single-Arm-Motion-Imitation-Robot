@@ -16,6 +16,7 @@ import numpy as np
 import rclpy
 from scipy.spatial.transform import Rotation
 
+from arm5dof.limits import load_limits, simulation_bounds_array
 from collision_filter import live_collisions
 from diagnose_position_preview import error_distribution
 from plan_grasp_paths import CHECK_ANGLE_DEG, CHECK_TIME_S, active_model, densify
@@ -36,7 +37,7 @@ def load_wrist(session):
 def offline_path(model, tcp, bounds, cfg, display, t, wrist, status):
     q = np.deg2rad(cfg["reference_q_deg"])
     reference = tcp_position(model, tcp, q)
-    margin = np.deg2rad(cfg["joint_limit_margin_deg"])
+    margin = np.deg2rad(load_limits().safety_margin.value)
     low, high = bounds[:, 0] + margin, bounds[:, 1] - margin
     target = reference + display.inv().apply(wrist * cfg["displacement_scale"])
     poses, held = [], []
@@ -83,8 +84,7 @@ def main():
     cfg, upright = rescale_settings()
     display = Rotation.from_euler("xyz", upright["rpy_rad"])
     model, tcp = audited_model()
-    with np.load(WORKSPACE / "data/joint_samples/sobol.npz") as f:
-        bounds = f["limits_rad"]
+    bounds = simulation_bounds_array()
     t, wrist, status, stages, torso = load_wrist(session)
     q, target, held = offline_path(model, tcp, bounds, cfg, display, t, wrist, status)
     actual, _ = evaluate_batch(model, tcp, q)

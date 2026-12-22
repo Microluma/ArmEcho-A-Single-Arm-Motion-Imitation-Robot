@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Generated from robot_geometry.yaml by tools/generate_urdf.py. DO NOT EDIT BY HAND. -->
 <!-- Root link base_link = CS_SHOULDER_J1 (shoulder centre); tip link tool0 = CS_TOOL. -->
-<!-- Joint limits, effort and velocity are PLACEHOLDERS until measured values are available. -->
+<!-- Joint limits, effort and velocity: config/limits.yaml profile 'urdf' (source: assumption; PLACEHOLDERS until measured values are available). -->
 <robot name="arm_5dof">
 
   <material name="joint_marker"><color rgba="1.0 0.55 0.05 1.0"/></material>

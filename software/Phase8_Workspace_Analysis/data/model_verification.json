@@ -39,7 +39,7 @@
   ],
   "sha256": {
     "robot_geometry.yaml": "0d9cfbdbcc1615d36a824779148dc726221c2d3928ff0b53d8d03657f535a6d7",
-    "ros2_ws/src/arm5dof_description/urdf/arm_5dof.urdf": "34e8e7aa7eabce6f145286f116d406adc608b6004893852aff707cd2c403becd",
+    "ros2_ws/src/arm5dof_description/urdf/arm_5dof.urdf": "6c6f49e0e936fed8ab1d233f1e8e202ee25f26c264e0d7d5d971594432eb8d3a",
     "ros2_ws/src/arm5dof_moveit_config/config/joint_limits_simulation.yaml": "54b5d77c5ca31ac2592d34d59948a18830e2a660b58d69227645651c5c5199db"
   },
   "tolerances": {

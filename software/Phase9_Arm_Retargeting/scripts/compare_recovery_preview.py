@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import rclpy
 
+from arm5dof.limits import load_limits, simulation_bounds_array
 from collision_filter import live_collisions
 from diagnose_position_preview import classify, error_distribution
 from plan_grasp_paths import active_model, densify
@@ -23,8 +24,9 @@ ERROR_BAND_MM = 5.
 
 def recovery_targets(duration, t, status, raw, q_initial, settings, model, tcp, bounds):
     q = q_initial.copy()
-    lower_limit = bounds[:, 0] + np.deg2rad(settings["joint_limit_margin_deg"])
-    upper_limit = bounds[:, 1] - np.deg2rad(settings["joint_limit_margin_deg"])
+    margin = np.deg2rad(load_limits().safety_margin.value)
+    lower_limit = bounds[:, 0] + margin
+    upper_limit = bounds[:, 1] - margin
     commands = raw.copy()
     positions, saturations = [], []
     start_time = None
@@ -117,8 +119,7 @@ def main():
     cohorts, _, gaps = classify(t, status, raw)
     ref = original[0]
     model, tcp = audited_model()
-    with np.load(WORKSPACE / "data/joint_samples/sobol.npz") as data:
-        bounds = data["limits_rad"]
+    bounds = simulation_bounds_array()
     variants = {}
     hashes = None
     rclpy.init()
