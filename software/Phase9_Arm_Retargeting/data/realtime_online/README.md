@@ -10,14 +10,14 @@
   --out Phase9_Arm_Retargeting/data/realtime_online/summary_training_video.json
 ```
 
-`summary_training_video.json` 结果（本机 i9-14900HX，2026-12-22）：
+`summary_training_video.json` 结果（本机 i9-14900HX，2026-12-22；引擎默认 One-Euro 滚转滤波 + 在线安全层）：
 
-- 采集 300 帧，节点读取 300 行、处理 268 帧，`dropped_by_queue = 32`（全部发生在启动标定的 1.34 s 内），状态计数 calibrating 11 / tracking 257；1.34 s 标定阻塞过去后队列等待回落（P95 0.18 ms），延迟不累积。
-- MediaPipe LIVE_STREAM 推理（vision 进程 stderr 统计）：中位 16.9 ms、P95 20.7 ms、最大 25.1 ms；视频流输出 25.04 Hz。
-- 端到端帧龄（采集时间戳 → 引擎+safety 输出）：中位 22.3 ms、P95 29.2 ms；最大值 1,357 ms 仅出现在标定那一帧。
-- 引擎分项（中位 / P95）：gate 0.40 / 0.62 ms，roll 0.17 / 0.29 ms，solve 4.29 / 7.25 ms，total 4.24 / 7.58 ms。
-- 在线安全层（RT-04，与 MediaPipe 进程并发）：257 帧检查，0 拦截，分类违规全为 0；最小净空 102 mm，最小条件数 72.2，近奇异标记 145 帧，TCP 体素无支撑 5 帧（诊断项）；单帧检查耗时中位 0.80 ms、P95 1.08 ms、最大 1.18 ms（离线单独审计同一实现为 0.35 / 0.38 / 0.92 ms）。
-- 有效输出约 22.4 Hz（268 帧 / 11.94 s 活跃段，含一次标定停顿）。
+- 采集 300 帧，节点读取 300 行、处理 266 帧，`dropped_by_queue = 34`（全部发生在启动标定的 1.43 s 内），状态计数 calibrating 11 / tracking 255；标定阻塞过去后队列等待回落（P95 0.18 ms），延迟不累积。
+- MediaPipe LIVE_STREAM 推理（vision 进程 stderr 统计）：中位 16.9 ms、P95 23.3 ms、最大 46.8 ms；视频流输出 25.04 Hz。
+- 端到端帧龄（采集时间戳 → 引擎+safety 输出）：中位 24.0 ms、P95 33.5 ms；最大值 1,445 ms 仅出现在标定那一帧。
+- 引擎分项（中位 / P95）：gate 0.41 / 0.73 ms，roll 0.17 / 0.33 ms，solve 3.93 / 8.25 ms，total 4.56 / 9.16 ms。
+- 在线安全层（RT-04，与 MediaPipe 进程并发）：255 帧检查，0 拦截，分类违规全为 0；最小净空 102 mm，最小条件数 69.2，近奇异标记 148 帧，TCP 体素无支撑 5 帧（诊断项）；单帧检查耗时中位 0.77 ms、P95 1.22 ms、最大 1.29 ms（离线单独审计同一实现为 0.35 / 0.38 / 0.92 ms）。
+- 有效输出约 22.3 Hz（266 帧 / 11.92 s 活跃段，含一次标定停顿）。
 
 其他已验证路径：
 

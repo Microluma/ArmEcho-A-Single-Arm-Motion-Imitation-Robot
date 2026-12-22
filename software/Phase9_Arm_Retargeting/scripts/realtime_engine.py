@@ -44,7 +44,8 @@ from arm5dof.se3 import se3_exp  # noqa: E402
 from human_arm import measure_forearm_roll, read_frames  # noqa: E402
 from pose_gate import CONFIDENCE, NEUTRAL_FRAMES, GateTracker  # noqa: E402
 from posture_follow_preview import (DEFAULT_PRIOR_WEIGHT, DEFAULT_RATE_DEG_S,  # noqa: E402
-                                    GEOMETRIC_LIMITS_DEG, J5_REFERENCE_DEG, ROLL_CUTOFF_HZ,
+                                    DEFAULT_ROLL_FILTER, GEOMETRIC_LIMITS_DEG, J5_REFERENCE_DEG,
+                                    ROLL_CUTOFF_HZ, ROLL_FILTER_MODES, OneEuroRollFilter,
                                     calibrate, fit_directions, j5_sign, settings, wrap_deg)
 from workspace_core import audited_model  # noqa: E402
 
@@ -104,7 +105,10 @@ class PostureEngine:
     def __init__(self, *, model=None, tcp=None, shape=None, display=None, limits_deg=None,
                  preview_cfg=None, rate_limit_deg_s=DEFAULT_RATE_DEG_S,
                  prior_weight=DEFAULT_PRIOR_WEIGHT, hold_j5=False, wrist_gate=True,
-                 side="right", confidence=CONFIDENCE, image_scale=None, seed=9, timing=None):
+                 side="right", confidence=CONFIDENCE, image_scale=None, seed=9, timing=None,
+                 roll_filter=DEFAULT_ROLL_FILTER):
+        if roll_filter not in ROLL_FILTER_MODES:
+            raise ValueError(f"Unknown roll filter mode: {roll_filter}")
         upright = None
         if preview_cfg is None or display is None:
             preview_cfg, upright = settings()
@@ -127,6 +131,8 @@ class PostureEngine:
         self.image_scale = image_scale
         self.seed = seed
         self.timing = timing
+        self.roll_filter = roll_filter
+        self._one_euro = OneEuroRollFilter() if roll_filter == "one_euro" else None
         self.gate = GateTracker(side=side, confidence=confidence, neutral_frames=NEUTRAL_FRAMES,
                                 wrist_gate=wrist_gate)
 
@@ -219,9 +225,12 @@ class PostureEngine:
         if self._roll_available and ok and np.isfinite(phi):
             filter_started = perf_counter()
             delta = float(wrap_deg(phi - self._roll_neutral))
-            dt_filter = 0. if dt is None else min(dt, 1. / 30.)
-            alpha = 1. if dt_filter <= 0 else 1. - np.exp(-2. * np.pi * ROLL_CUTOFF_HZ * dt_filter)
-            self._roll_value += alpha * float(wrap_deg(delta - self._roll_value))
+            if self._one_euro is not None:
+                self._roll_value = float(self._one_euro.update(delta, 0. if dt is None else dt))
+            else:
+                dt_filter = 0. if dt is None else min(dt, 1. / 30.)
+                alpha = 1. if dt_filter <= 0 else 1. - np.exp(-2. * np.pi * ROLL_CUTOFF_HZ * dt_filter)
+                self._roll_value += alpha * float(wrap_deg(delta - self._roll_value))
             filter_ms = (perf_counter() - filter_started) * 1000.
         self._roll_delta = delta
 

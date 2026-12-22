@@ -46,6 +46,11 @@ GEOMETRIC_LIMITS_DEG = np.array([
 ])
 DIRECTION_WEIGHT = 1.0
 ROLL_CUTOFF_HZ = 3.0
+ROLL_FILTER_MODES = ("lowpass", "one_euro")
+DEFAULT_ROLL_FILTER = "one_euro"
+ONE_EURO_MIN_CUTOFF_HZ = 1.5
+ONE_EURO_BETA = 0.08
+ONE_EURO_D_CUTOFF_HZ = 1.0
 J5_REFERENCE_DEG = 0.0
 DEFAULT_RATE_DEG_S = 400.0
 DEFAULT_PRIOR_WEIGHT = .002
@@ -145,17 +150,73 @@ def roll_targets(hints, window, confidence=CONFIDENCE):
     return {"neutral_deg": neutral, "phi_deg": phi, "delta_deg": delta, "valid_frames": int(finite.sum())}
 
 
-def filter_roll(target, t, cutoff_hz=ROLL_CUTOFF_HZ):
-    """Causal first-order low-pass over wrapped deltas; NaN stretches hold the last value."""
+class OneEuroRollFilter:
+    """Causal One-Euro low-pass on wrapped angle deltas (degrees).
+
+    cutoff_hz = min_cutoff_hz + beta * |rate|, where rate is the low-passed
+    angular rate (deg/s).  Fast forearm flips raise the cutoff (less lag);
+    slow/static input stays near min_cutoff_hz (more jitter suppression).
+    NaN targets hold the last output; the first finite target initializes the
+    filter directly.
+    """
+
+    def __init__(self, min_cutoff_hz=ONE_EURO_MIN_CUTOFF_HZ, beta=ONE_EURO_BETA,
+                 d_cutoff_hz=ONE_EURO_D_CUTOFF_HZ):
+        self.min_cutoff_hz = float(min_cutoff_hz)
+        self.beta = float(beta)
+        self.d_cutoff_hz = float(d_cutoff_hz)
+        self.value = 0.0
+        self.rate = 0.0
+        self.started = False
+
+    @staticmethod
+    def _alpha(cutoff_hz, dt):
+        tau = 1.0 / (2.0 * np.pi * max(cutoff_hz, 1e-6))
+        return 1.0 / (1.0 + tau / dt)
+
+    def update(self, target_deg, dt):
+        if np.isfinite(target_deg):
+            target = float(target_deg)
+            if not self.started:
+                self.value = target
+                self.rate = 0.0
+                self.started = True
+            else:
+                dt = min(max(float(dt), 1e-4), 0.1)
+                rate = float(wrap_deg(target - self.value)) / dt
+                alpha_d = self._alpha(self.d_cutoff_hz, dt)
+                self.rate = alpha_d * rate + (1.0 - alpha_d) * self.rate
+                cutoff = self.min_cutoff_hz + self.beta * abs(self.rate)
+                alpha = self._alpha(cutoff, dt)
+                self.value = self.value + alpha * float(wrap_deg(target - self.value))
+        return float(wrap_deg(self.value))
+
+
+def filter_roll(target, t, cutoff_hz=ROLL_CUTOFF_HZ, *, mode="lowpass",
+                min_cutoff_hz=ONE_EURO_MIN_CUTOFF_HZ, beta=ONE_EURO_BETA,
+                d_cutoff_hz=ONE_EURO_D_CUTOFF_HZ):
+    """Causal smoothing over wrapped deltas; NaN stretches hold the last value.
+
+    mode="lowpass": fixed first-order low-pass at cutoff_hz (RT-05 baseline).
+    mode="one_euro": adaptive One-Euro filter (default in solve()/engine).
+    """
     out = np.zeros(len(t))
-    value = 0.
-    for i in range(len(t)):
-        if np.isfinite(target[i]):
-            dt = min(t[i] - t[i - 1], 1. / 30.) if i else 0.
-            alpha = 1. if dt <= 0 else 1. - np.exp(-2. * np.pi * cutoff_hz * dt)
-            value += alpha * float(wrap_deg(target[i] - value))
-        out[i] = value
-    return out
+    if mode == "lowpass":
+        value = 0.
+        for i in range(len(t)):
+            if np.isfinite(target[i]):
+                dt = min(t[i] - t[i - 1], 1. / 30.) if i else 0.
+                alpha = 1. if dt <= 0 else 1. - np.exp(-2. * np.pi * cutoff_hz * dt)
+                value += alpha * float(wrap_deg(target[i] - value))
+            out[i] = value
+        return out
+    if mode == "one_euro":
+        filt = OneEuroRollFilter(min_cutoff_hz, beta, d_cutoff_hz)
+        for i in range(len(t)):
+            dt = t[i] - t[i - 1] if i else 0.
+            out[i] = filt.update(target[i], dt)
+        return out
+    raise ValueError(f"Unknown roll filter mode: {mode}")
 
 
 def component_similarity(error_deg):
@@ -181,7 +242,7 @@ def similarity_summary(upper_error, forearm_error, elbow_error, roll_error):
 
 
 def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_PRIOR_WEIGHT,
-          limits="geometric", hold_j5=False, audit=True):
+          limits="geometric", hold_j5=False, audit=True, roll_filter=DEFAULT_ROLL_FILTER):
     """Compute the posture-follow trajectory (J1-J5) and its metrics."""
     from align_recorded_posture import ShapeModel
     from collision_filter import live_collisions
@@ -227,13 +288,14 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
     q0, calibration_error, calibration_margin = calibrate(shape, neutral, lower, upper, seeds)
     q0[4] = np.deg2rad(J5_REFERENCE_DEG)
 
-    # Forearm roll targets for J5: human deltas at tracking frames, 3 Hz causal low-pass.
+    # Forearm roll targets for J5: human deltas at tracking frames, smoothed by
+    # the selected causal roll filter (One-Euro by default, 3 Hz lowpass legacy).
     roll = roll_targets(hints, window)
     roll_available = bool(np.isfinite(roll["neutral_deg"])) and not hold_j5
     sign = j5_sign(shape, model, q0)
     if roll_available:
         roll_target = np.where(ok, roll["delta_deg"], np.nan)
-        roll_filtered = filter_roll(roll_target, t)
+        roll_filtered = filter_roll(roll_target, t, mode=roll_filter)
         desired_j5 = np.deg2rad(J5_REFERENCE_DEG + sign * roll_filtered)
     else:
         roll_target = np.full(count, np.nan)
@@ -351,6 +413,12 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
             "reference_deg": J5_REFERENCE_DEG,
             "sign": sign,
             "cutoff_hz": ROLL_CUTOFF_HZ,
+            "roll_filter": roll_filter,
+            "filter_params": {
+                "lowpass_cutoff_hz": ROLL_CUTOFF_HZ,
+                "one_euro_min_cutoff_hz": ONE_EURO_MIN_CUTOFF_HZ,
+                "one_euro_beta": ONE_EURO_BETA,
+                "one_euro_d_cutoff_hz": ONE_EURO_D_CUTOFF_HZ},
             "updated_frames": int(j5_updated),
             "step_limited_frames": int(j5_step_active.sum()),
             "range_deg": [float(np.rad2deg(poses[:, 4].min())), float(np.rad2deg(poses[:, 4].max()))],
@@ -372,12 +440,12 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
 
 
 def run(session, out, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_PRIOR_WEIGHT,
-        limits="geometric", hold_j5=False, audit=True):
+        limits="geometric", hold_j5=False, audit=True, roll_filter=DEFAULT_ROLL_FILTER):
     session = Path(session).resolve()
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     arrays, report = solve(session, rate_limit_deg_s=rate_limit_deg_s, prior_weight=prior_weight,
-                           limits=limits, hold_j5=hold_j5, audit=audit)
+                           limits=limits, hold_j5=hold_j5, audit=audit, roll_filter=roll_filter)
     (out / "preview_summary.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     np.savez_compressed(out / "local_tcp_preview.npz", **arrays)
     return report
@@ -393,12 +461,14 @@ def main():
     parser.add_argument("--limits", choices=("geometric", "simulation"), default="geometric")
     parser.add_argument("--hold-j5", action="store_true",
                         help="keep J5 at the reference angle instead of following the forearm roll")
+    parser.add_argument("--roll-filter", choices=ROLL_FILTER_MODES, default=DEFAULT_ROLL_FILTER,
+                        help="J5 forearm-roll smoothing (one_euro default, lowpass = 3 Hz legacy)")
     parser.add_argument("--no-audit", action="store_true",
                         help="skip the MoveIt state-validity audit (development only)")
     args = parser.parse_args()
     report = run(args.session, args.out or args.session, rate_limit_deg_s=args.rate_limit_deg_s,
                  prior_weight=args.prior_weight, limits=args.limits, hold_j5=args.hold_j5,
-                 audit=not args.no_audit)
+                 audit=not args.no_audit, roll_filter=args.roll_filter)
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 

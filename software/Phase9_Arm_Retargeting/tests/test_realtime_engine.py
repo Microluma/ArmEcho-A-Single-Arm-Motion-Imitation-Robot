@@ -24,6 +24,7 @@ sys.path.insert(0, str(PHASE9.parent / "Phase8_Workspace_Analysis/scripts"))
 
 from human_arm import read_frames  # noqa: E402
 from pose_gate import GateTracker, has_hand_hints, track_signals  # noqa: E402
+from posture_follow_preview import filter_roll, wrap_deg  # noqa: E402
 from realtime_engine import PostureEngine, run_session  # noqa: E402
 
 SESSION = PHASE9 / "assets/local_validation_01_gate"
@@ -47,8 +48,8 @@ def test_engine_matches_archived_session_frame_by_frame():
         q_ref = archive["position_preview_rad"]
         status_ref = archive["status"]
         t_ref = archive["source_time_s"]
-    engine, results = run_session(SESSION, image_scale=ARCHIVED_IMAGE_SCALE,
-                                  frames=frames, hints=frames)
+    engine = PostureEngine(roll_filter="lowpass", image_scale=ARCHIVED_IMAGE_SCALE)
+    engine, results = run_session(SESSION, engine=engine, frames=frames, hints=frames)
     status = np.array([result["status"] for result in results])
     assert len(results) == len(frames) == len(q_ref)
     assert list(status) == list(status_ref)
@@ -68,6 +69,24 @@ def test_engine_matches_archived_session_frame_by_frame():
     q = np.stack([result["q_rad"] for result in results[first:]])
     error = np.max(np.abs(q - q_ref[first:]))
     assert error <= 1e-9, f"max joint difference {np.rad2deg(error):.3e} deg"
+
+
+def test_engine_default_one_euro_matches_batch_filter():
+    frames = _session_frames()
+    engine, results = run_session(SESSION, image_scale=ARCHIVED_IMAGE_SCALE,
+                                  frames=frames, hints=frames)
+    assert engine.roll_filter == "one_euro"
+    times = np.array([frame["source_time_ms"] for frame in frames]) / 1000.
+    statuses = np.array([result["status"] for result in results])
+    phi = np.array([np.nan if result["roll_deg"] is None else result["roll_deg"]
+                    for result in results])
+    neutral = engine.calibration["roll_neutral_deg"]
+    target = np.where((statuses == "tracking") & np.isfinite(phi), wrap_deg(phi - neutral), np.nan)
+    batch = filter_roll(target, times, mode="one_euro")
+    filtered = np.array([np.nan if result["roll_filtered_deg"] is None
+                         else result["roll_filtered_deg"] for result in results])
+    first = next(i for i, result in enumerate(results) if result["calibrated"])
+    assert np.allclose(filtered[first:], batch[first:], atol=1e-9, rtol=0)
 
 
 def test_engine_holds_until_calibration_frames_are_available():

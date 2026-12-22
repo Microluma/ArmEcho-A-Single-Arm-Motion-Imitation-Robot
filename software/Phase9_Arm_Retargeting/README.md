@@ -25,7 +25,7 @@ cd software
 `validate_local_position.py <session>` 默认使用姿态模仿（`--mapping posture`；旧的位置跟随改为 `--mapping position`）：
 
 - **J1–J4**：把机器人上臂（肩→J3）/ 前臂（J3→J5）单位方向拟合到人体肩→肘、肘→腕方向（躯干系 `right/forward/up` → display 轴），残差加 `0.002·‖q−q_prev‖²` 先验；步长窗 400°/s；起始姿态由前 12 个有效帧的中立方向拟合（本机录像 `q0=[-14.25,-33.83,-107.67,6.73,0]°`，残差 3.4e-9）。
-- **J5**：`human_arm.measure_forearm_roll` 用右手 `index−pinky` 在垂直前臂平面内的投影、以肘弯平面法向 `u×f` 为零位测滚转；前 12 帧圆中位定中立（本机 −93.08°）；3 Hz 因果低通 + 400°/s 步长窗；`s5` 由 FK 数值求导得到（+1）。手部点缺失、肘屈曲 <20° 或 `--hold-j5` 时 J5 保持。
+- **J5**：`human_arm.measure_forearm_roll` 用右手 `index−pinky` 在垂直前臂平面内的投影、以肘弯平面法向 `u×f` 为零位测滚转；前 12 帧圆中位定中立（本机 −93.08°）；**2026-12-22 起默认用 One-Euro 自适应滤波**（`min_cutoff 1.5 Hz`、`beta 0.08`、`d_cutoff 1.0 Hz`，`--roll-filter lowpass` 可切回旧的固定 3 Hz 低通）+ 400°/s 步长窗；`s5` 由 FK 数值求导得到（+1）。手部点缺失、肘屈曲 <20° 或 `--hold-j5` 时 J5 保持。按当前默认的对比数据见下文“J5 前臂滚转 One-Euro 滤波（RT-05）”；`assets/local_validation_01_gate/` 的归档报告是旧 3 Hz 低通版本。
 - **限位**：几何预扫边界减 3°：J1 ±177°、J2 −53.31…159°、J3 ±177°、J4 −130.44…73.81°、J5 ±177°（simulation 配置下 72.6% 的帧会被卡住）。
 - **校验**：`densify`（≤10 ms、≤0.1°）+ MoveIt `/check_state_validity`。
 
@@ -126,6 +126,20 @@ ros2 bag record -s mcap -o /tmp/phase9_capture \
 
 对同一批腕点做 3 Hz 因果低通，分原速、半速以及受控遮挡恢复对照原始目标跳变、延迟、跟随误差与自碰撞。[滤波报告与 RViz 并排回放](wrist_filter_report.md)
 
+## J5 前臂滚转 One-Euro 滤波（RT-05）
+
+2026-12-22 起 `posture_follow_preview.solve` 与 `realtime_engine.PostureEngine` 默认使用 `OneEuroRollFilter`（`min_cutoff_hz=1.5`、`beta=0.08`、`d_cutoff_hz=1.0`），旧的固定 3 Hz 一阶低通保留为 `--roll-filter lowpass`。同一 41 s 本机会话的 883 个滚转帧对比（`evaluate_roll_filter.py` 生成 `data/wrist_filter/one_euro_summary.json`，J5 均经过 400°/s 步长窗，指标口径与归档报告一致）：
+
+| 指标 | 3 Hz 低通（旧） | One-Euro（默认） |
+|---|---:|---:|
+| 滚转误差中位 / P95 / 最大 | 1.00° / 6.36° / 28.03° | **0.95° / 4.60° / 27.06°** |
+| J5 帧间步长抖动 中位 / P95 / 最大 | 0.38° / 4.61° / 14.80° | 0.32° / 5.30° / 17.60° |
+| 时移滞后（5 ms 网格） | 25 ms | **20 ms** |
+| S_roll → S_full | 0.97958 → 0.99478 | **0.98300 → 0.99564** |
+| J5 范围 | −29.85…37.52° | −33.19…42.56° |
+
+误差中位/P95、最大误差、时移滞后和 S_full 均改善，中位抖动略降；代价是快速翻转段的 P95/最大帧间步长升高（仍受 400°/s 步长窗约束；新 J5 轨迹经 `online_safety.SafetyChecker` 1229 帧检查 0 违规、最小净空 105 mm）。方向拟合 J1–J4 与归档逐帧一致。`evaluate_roll_filter.py --sweep` 可复现 min_cutoff/beta 的 9 组参数对照。
+
 ## 本机摄像头六组动作验证
 
 录制器按静止、左右、上下、前后、连续绕臂、短时遮挡提示采集，并保存视频无音频版和实际采集时间戳。使用独立的虚拟预览节点对经过 MoveIt 检查的关节序列做 RViz 回放。
@@ -180,6 +194,6 @@ export ROS_DOMAIN_ID=88 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 ros2 launch Phase9_Arm_Retargeting/scripts/realtime_preview.launch.py camera_index:=0
 ```
 
-也可以分进程运行：`vision_stream.py --video <clip> | realtime_node.py --no-ros`，或用 `realtime_node.py --poses <pose_frames.jsonl> --pace 1.0` 回放归档关键点。`--spawn-*` 默认使用 `Phase9_Arm_Retargeting/.venv/bin/python`，可用 `--vision-python` 覆盖。本机实测（训练视频 300 帧 / 25 fps）：推理中位 16.9 ms / P95 20.7 ms，端到端帧龄中位 22.3 ms / P95 29.2 ms，引擎单帧 4.2 / 7.6 ms；启动标定单帧 1.34 s，期间最新帧队列丢弃 32 帧过期帧，队列等待保持 < 32 ms。完整数据见 `data/realtime_online/README.md` 与 `summary_training_video.json`。
+也可以分进程运行：`vision_stream.py --video <clip> | realtime_node.py --no-ros`，或用 `realtime_node.py --poses <pose_frames.jsonl> --pace 1.0` 回放归档关键点。`--spawn-*` 默认使用 `Phase9_Arm_Retargeting/.venv/bin/python`，可用 `--vision-python` 覆盖。本机实测（训练视频 300 帧 / 25 fps）：推理中位 16.9 ms / P95 23.3 ms，端到端帧龄中位 24.0 ms / P95 33.5 ms，引擎单帧 4.6 / 9.2 ms；启动标定单帧 1.43 s，期间最新帧队列丢弃 34 帧过期帧，队列等待保持 < 32 ms。完整数据见 `data/realtime_online/README.md` 与 `summary_training_video.json`。
 
-`realtime_node.py` 默认对每个已标定帧执行 `online_safety.SafetyChecker`（RT-04）：关节限位、±400°/s 步长窗、link4/link5 对 base_link 的净空（默认 4 mm 裕量）、5 维任务雅可比条件数，以及 Phase 8 工作空间体素诊断；违规时保持上一安全位姿并计数，MoveIt `/check_state_validity` 只保留在离线审计。同一 300 帧运行中 257 次检查 0 拦截、最小净空 102 mm；离线审计对 33,892 个加密状态与归档 MoveIt 的 0 碰撞一致，单帧检查 0.35 ms 中位 / 0.38 ms P95，Sobol 100k 碰撞样本 100% 召回（详见 `data/safety/README.md`）。
+`realtime_node.py` 默认对每个已标定帧执行 `online_safety.SafetyChecker`（RT-04）：关节限位、±400°/s 步长窗、link4/link5 对 base_link 的净空（默认 4 mm 裕量）、5 维任务雅可比条件数，以及 Phase 8 工作空间体素诊断；违规时保持上一安全位姿并计数，MoveIt `/check_state_validity` 只保留在离线审计。同一 300 帧运行中 255 次检查 0 拦截、最小净空 102 mm；离线审计对 33,892 个加密状态与归档 MoveIt 的 0 碰撞一致，单帧检查 0.35 ms 中位 / 0.38 ms P95，Sobol 100k 碰撞样本 100% 召回（详见 `data/safety/README.md`）。
