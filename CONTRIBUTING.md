@@ -32,8 +32,8 @@
 ```bash
 cd software
 python3 -m pip install -e ".[test]"        # 首次
-python3 -m pytest -q -rs                   # 核心 24 项
-python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests   # Phase 9 14 项
+python3 -m pytest -q -rs                   # 核心 33 项
+python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests   # Phase 9 16 项
 ```
 
 - 改了 `robot_geometry.yaml` 或 `arm5dof/urdf.py`：重新运行 `python3 tools/generate_urdf.py` 并检查 diff。

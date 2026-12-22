@@ -9,7 +9,7 @@
 - `tests/`：对 V1.0 档案数值、POE 公式与 URDF 等价性的回归测试
 - `Phase8_Workspace_Analysis/`、`Phase9_Arm_Retargeting/`：工作空间/奇异性/抓取路径，以及摄像头人体手臂 → TCP 位置跟随
 
-> **文档状态（2026-12-21）：** 当前权威记录是 `records/五轴机械臂_工程数据与进度总记录_v1.5.docx`（v1.4 为历史原档）。`docs/link_partition.md` 与 `docs/path_planning_readiness.md` 已标注为**历史文档**——其中“暂停导出 Link STL / 尚不能做 MoveIt2 规划”的描述已被后续工作取代，其 Link 划分与缺口清单仍可参考。测试数为 **24 项**（见下文“测试”）。
+> **文档状态（2026-12-21）：** 当前权威记录是 `records/五轴机械臂_工程数据与进度总记录_v1.5.docx`（v1.4 为历史原档）。`docs/link_partition.md` 与 `docs/path_planning_readiness.md` 已标注为**历史文档**——其中“暂停导出 Link STL / 尚不能做 MoveIt2 规划”的描述已被后续工作取代，其 Link 划分与缺口清单仍可参考。测试数为 **33 项**（见下文“测试”，2026-12-22 加入关节限位配置源后）。
 
 ## 目录结构
 
@@ -17,6 +17,7 @@
 software/
 ├─ robot_geometry.yaml               V1.0 原始运动学数据（唯一数据源）
 ├─ pyproject.toml                    依赖与 test extra
+├─ config/limits.yaml                关节限位/速度/力矩/几何边界唯一配置源（含来源标注）
 ├─ config/link_partition.yaml        CAD 组件 → Link 的划分表
 ├─ docs/link_partition.md            Link 划分说明（历史文档，已过期）
 ├─ docs/poe_model_appendix.md        补录 Slist/M 与 CS_TOOL 定义（已并入 v1.5 第 2 节）
@@ -36,7 +37,7 @@ software/
 │  └─ cli.py                         python -m arm5dof 命令
 ├─ tools/generate_urdf.py            YAML → URDF
 ├─ tools/generate_collision_meshes.py  简化碰撞网格（需要 VTK）
-├─ tests/                            24 个回归测试（见“测试”）
+├─ tests/                            33 个回归测试（见“测试”）
 ├─ Phase8_Workspace_Analysis/        工作空间、奇异性、抓取路径仿真
 ├─ Phase9_Arm_Retargeting/           摄像头人体手臂 → 五轴位置跟随
 └─ ros2_ws/
@@ -293,7 +294,7 @@ cd software
 /usr/bin/python3 -m pytest -q -rs
 ```
 
-共 **24 个测试函数**，分布在 5 个文件：
+共 **33 个测试函数**，分布在 6 个文件：
 
 | 文件 | 用例数 | 额外依赖 |
 |---|---:|---|
@@ -301,15 +302,16 @@ cd software
 | `tests/test_poe.py` | 6 | — |
 | `tests/test_urdf.py` | 6 | `urdf_parser_py` |
 | `tests/test_link_partition.py` | 3 | PyYAML |
-| `tests/test_ik.py` | 2 | `scipy` |
+| `tests/test_ik.py` | 3 | `scipy` |
+| `tests/test_limits.py` | 8 | PyYAML |
 
 依赖说明：
 
 - 基础运行依赖：`numpy`、`PyYAML`（`pyproject.toml` 的 `dependencies`）；`arm5dof.ik` 在模块级导入 `scipy`，用到 `solve_tcp_ik` 时才需要。
 - 测试依赖在 `pyproject.toml` 的 `test` extra：`pytest>=7`、`scipy>=1.10`、`urdf_parser_py`。安装：`pip install -e ".[test]"`。
-- `tests/test_urdf.py` 在模块级执行 `pytest.importorskip("urdf_parser_py")`：**缺该包时整个文件计为 1 个 skip**，不会报错。因此未安装 `urdf_parser_py` 时结果应为 `18 passed, 1 skipped`；安装齐全时为 `24 passed`。
-- 2026-12-21 本机（系统 Python，缺 `urdf_parser_py`）复核：`18 passed, 1 skipped`；v1.5 总记录记录为 24 项全部通过。说明：在已 `source /opt/ros/jazzy/setup.bash` 的终端里，`urdf_parser_py` 会随 ROS 进入 `PYTHONPATH`，此时为 `24 passed`。
-- Phase 9 的回归测试单列，不计入上面的 24 项：`/usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests`（14 项：门限对照 5 + 前臂滚转 / 滤波 9；缺 `cv2` 时遮挡用例跳过，缺归档素材时对照用例跳过）。
+- `tests/test_urdf.py` 在模块级执行 `pytest.importorskip("urdf_parser_py")`：**缺该包时整个文件计为 1 个 skip**，不会报错。因此未安装 `urdf_parser_py` 时结果应为 `27 passed, 1 skipped`；安装齐全时为 `33 passed`。
+- 2026-12-22 本机（系统 Python，缺 `urdf_parser_py`）复核：`27 passed, 1 skipped`；在已 `source /opt/ros/jazzy/setup.bash` 的终端里，`urdf_parser_py` 会随 ROS 进入 `PYTHONPATH`，此时为 `33 passed`。
+- Phase 9 的回归测试单列，不计入上面的 33 项：`/usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests`（16 项：门限对照 5 + 前臂滚转 / 滤波 9 + 限位配置 2；缺 `cv2` 时遮挡用例跳过，缺归档素材时对照用例跳过）。
 
 测试覆盖：
 
@@ -322,6 +324,7 @@ cd software
 - CAD 组件 → Link 划分表：30 个顶层实例全部且仅归属一次，关节父子链合法
 - 每个 Link/Joint frame 原点位于对应 POE 轴线上、局部 +Z 对齐 `omega_i`（含 J2 原点核对）
 - TCP 逆解：由 FK 生成的 TCP 位置与工具轴在临时限位内收敛到 1 mm / 1° 以内；超出可达位置时返回无解
+- 约束配置源（`config/limits.yaml`）：每个量标注来源类别（cad_measured / derived / assumption）；URDF 占位值、仿真规划限位与几何预扫减余量限位一致；MoveIt 配置与 Phase 8 Sobol 样本边界同步；URDF 生成与 IK 默认边界共同读取该配置
 
 ## 已知限制（务必留意）
 
