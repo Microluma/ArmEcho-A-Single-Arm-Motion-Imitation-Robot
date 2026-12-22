@@ -6,6 +6,7 @@
 - `arm5dof/`：Python POE 正运动学、SE(3) 运算、TCP 逆解和 URDF 生成器
 - `ros2_ws/src/arm5dof_description/`：ROS 2 Jazzy 兼容的描述包、URDF、RViz 配置和启动文件
 - `ros2_ws/src/arm5dof_moveit_config/`：MoveIt 2 离线配置（`audit` / `simulation` 两套 ACM）
+- `ros2_ws/src/arm5dof_control/`：ros2_control 模拟硬件与控制链路（JointTrajectory / ForwardPosition，无 Gazebo）
 - `tests/`：对 V1.0 档案数值、POE 公式与 URDF 等价性的回归测试
 - `Phase8_Workspace_Analysis/`、`Phase9_Arm_Retargeting/`：工作空间/奇异性/抓取路径，以及摄像头人体手臂 → 五轴姿态模仿 J1–J5 与实时链路
 
@@ -188,6 +189,22 @@ RViz 固定帧为 `display_world`，其 XY 平面与 CAD 底座安装面重合�
 Jazzy 本机已复核全零位及 J1～J5 各自 +25° 的六个姿态。RViz 中整机加载成功，TF 确认每次只有对应输出刚体及其下游随动。全零位 TCP 为 `(152.06, 358.47, 272.59) mm`，六个姿态的腕部与 TCP 均和 POE 计算一致。[RViz 验证截图](docs/images/rviz_cad_joint_validation.png)。
 
 在直立视角中，使用 `Collision Overlay` 显示简化网格，可分别切换它和 `RobotModel`。模型共 23,994 个碰撞三角面，约为视觉模型的 1.3%。本机再次验证了每一轴从零位转到 +25° 再回零。FCL 对高细节网格和简化网格各检查了 26 个姿态（零位及每轴 +5°、+10°、+15°、+20°、+25°），两组均只报告五对相邻刚体的接口相交。J4 的 `link3/link4` 交线最集中，关节内部实际间隙和配合关系仍待核实。三角面相交结果不能区分接触与穿入深度，也未覆盖组合运动或全行程。[直立叠加截图](docs/images/rviz_upright_collision_sweep.png)。
+
+
+## ros2_control 模拟硬件链路（无 Gazebo）
+
+`ros2_ws/src/arm5dof_control` 用 Jazzy 自带的 `mock_components/GenericSystem` 建了可运行的位置控制闭环：`controller_manager` 加载模拟硬件与 `joint_state_broadcaster`，默认再激活 `arm_controller`（`JointTrajectoryController`），可选择 `position_controller`（`ForwardCommandController`）。URDF 由 `arm5dof_description` 的生成 URDF 经 xacro 追加 `<ros2_control>` 块，不改原生成结果；关节限位仍是占位值。
+
+```bash
+source /opt/ros/jazzy/setup.bash
+cd software/ros2_ws
+colcon build --symlink-install
+source install/setup.bash
+ROS_DOMAIN_ID=173 ros2 launch arm5dof_control mock_control.launch.py
+ROS_DOMAIN_ID=173 ros2 control list_controllers -c /controller_manager
+```
+
+验证脚本（静态目标与 Phase 9 归档轨迹回放、误差 JSON）、测试命令与实机接口差距清单见 `ros2_ws/src/arm5dof_control/README.md`。`colcon test --packages-select arm5dof_control` 会运行隔离域内的端到端用例。
 
 
 ## MoveIt 2 自碰撞诊断
