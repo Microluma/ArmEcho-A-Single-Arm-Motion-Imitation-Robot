@@ -86,6 +86,8 @@ def main():
                     help="posture only: initial gate calibration frames (1 for an action video)")
     ap.add_argument("--calibrate-j5-zero", action="store_true",
                     help="posture only: align J5 zero with the mirrored human neutral hand orientation")
+    ap.add_argument("--no-wrist-gate", dest="wrist_gate", action="store_false",
+                    help="posture only: disable the wrist confidence/palm-overlap gate")
     args = ap.parse_args()
     session = args.session
     if args.mapping == "posture":
@@ -93,7 +95,7 @@ def main():
         report = run(session, session, hold_j5=args.hold_j5, side=args.side,
                      mirror=args.mirror, front_flip=args.front_flip,
                      elbow_branch=args.elbow_branch, neutral_frames=args.neutral_frames,
-                     calibrate_j5_zero=args.calibrate_j5_zero)
+                     calibrate_j5_zero=args.calibrate_j5_zero, wrist_gate=args.wrist_gate)
         print(json.dumps(report, indent=2, ensure_ascii=False))
         return
     cfg, upright = rescale_settings()

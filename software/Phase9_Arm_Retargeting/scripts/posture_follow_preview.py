@@ -180,9 +180,9 @@ def roll_targets(hints, window, side="right", confidence=CONFIDENCE):
             phi[i] = observation["roll_deg"]
     finite = np.isfinite(phi)
     sample = phi[window][np.isfinite(phi[window])]
-    if len(sample) < 3:
+    if len(sample) == 0:
         sample = phi[finite]
-    if len(sample) < 3:
+    if len(sample) == 0:
         return {"neutral_deg": np.nan, "phi_deg": phi, "delta_deg": np.full(count, np.nan),
                 "valid_frames": int(finite.sum())}
     radians = np.deg2rad(sample)
@@ -286,7 +286,8 @@ def similarity_summary(upper_error, forearm_error, elbow_error, roll_error):
 def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_PRIOR_WEIGHT,
           limits="geometric", hold_j5=False, audit=True, timing=None,
           roll_filter=DEFAULT_ROLL_FILTER, side=None, mirror=False, front_flip=False,
-          elbow_branch="any", neutral_frames=None, calibrate_j5_zero=False):
+          elbow_branch="any", neutral_frames=None, calibrate_j5_zero=False,
+          wrist_gate=True):
     """Compute the posture-follow trajectory (J1-J5) and its metrics.
 
     When ``timing`` is a dict it is filled with the seconds spent in each stage
@@ -329,7 +330,7 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
     scale = image_scale(session, hints)
     tracked = track_signals(frames, hints, t, scale,
                             timing=timing["gate_frames"] if timed else None,
-                            side=side, neutral_frames=neutral_frames)
+                            side=side, neutral_frames=neutral_frames, wrist_gate=wrist_gate)
     valid = tracked["status"] == "tracking"
     segments = tracked["segments"]
     count = len(t)
@@ -558,14 +559,15 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
 def run(session, out, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_PRIOR_WEIGHT,
         limits="geometric", hold_j5=False, audit=True, roll_filter=DEFAULT_ROLL_FILTER,
         side=None, mirror=False, front_flip=False, elbow_branch="any",
-        neutral_frames=None, calibrate_j5_zero=False):
+        neutral_frames=None, calibrate_j5_zero=False, wrist_gate=True):
     session = Path(session).resolve()
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     arrays, report = solve(session, rate_limit_deg_s=rate_limit_deg_s, prior_weight=prior_weight,
                            limits=limits, hold_j5=hold_j5, audit=audit, roll_filter=roll_filter,
                            side=side, mirror=mirror, front_flip=front_flip, elbow_branch=elbow_branch,
-                           neutral_frames=neutral_frames, calibrate_j5_zero=calibrate_j5_zero)
+                           neutral_frames=neutral_frames, calibrate_j5_zero=calibrate_j5_zero,
+                           wrist_gate=wrist_gate)
     (out / "preview_summary.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     np.savez_compressed(out / "local_tcp_preview.npz", **arrays)
     return report
@@ -595,6 +597,8 @@ def main():
                         help="tracking/gate calibration frames (default from position_preview.yaml; use 1 for an action video)")
     parser.add_argument("--calibrate-j5-zero", action="store_true",
                         help="align J5 reference with the mirrored human neutral hand orientation (mod 180 deg)")
+    parser.add_argument("--no-wrist-gate", dest="wrist_gate", action="store_false",
+                        help="disable the 2D wrist confidence/palm-overlap gate (offline synthetic/smoothed sessions)")
     parser.add_argument("--no-audit", action="store_true",
                         help="skip the MoveIt state-validity audit (development only)")
     args = parser.parse_args()
@@ -603,7 +607,7 @@ def main():
                  audit=not args.no_audit, roll_filter=args.roll_filter,
                  side=args.side, mirror=args.mirror, front_flip=args.front_flip,
                  elbow_branch=args.elbow_branch, neutral_frames=args.neutral_frames,
-                 calibrate_j5_zero=args.calibrate_j5_zero)
+                 calibrate_j5_zero=args.calibrate_j5_zero, wrist_gate=args.wrist_gate)
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 
