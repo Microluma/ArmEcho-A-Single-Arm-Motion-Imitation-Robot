@@ -89,17 +89,24 @@ def test_node_paced_stream_calibrates_and_bounds_queue():
     # archived pose frames carry no capture_monotonic_ns
     assert summary["latency_ms"]["end_to_end_from_capture"] == {"n": 0}
     assert summary["ros"] == {"enabled": False, "namespace": "/phase9/realtime"}
+    assert summary["safety"]["enabled"] is True
+    assert summary["safety"]["checks"] >= summary["status_counts"].get("tracking", 0) > 0
+    assert summary["safety"]["blocked_frames"] == 0
+    assert summary["safety"]["violations"] == {"joint_limits": 0, "step_window": 0, "self_collision": 0}
+    assert summary["safety"]["min_clearance_mm"] > 50.0
 
 
 def test_node_unpaced_burst_drops_stale_frames():
     lines = _archived_lines(100)
     summary = run_node(io.StringIO("".join(lines)), no_ros=True,
-                       image_scale=ARCHIVED_IMAGE_SCALE)
+                       image_scale=ARCHIVED_IMAGE_SCALE, safety=False)
     assert summary["frames_read"] == 100
     assert summary["dropped_by_queue"] > 0
     assert 1 <= summary["processed"] < 100
     assert summary["processed"] + summary["dropped_by_queue"] == 100
     assert summary["latency_ms"]["queue_wait"]["n"] == summary["processed"]
+    assert summary["safety"]["enabled"] is False
+    assert summary["safety"]["checks"] == 0
 
 
 def test_vision_stream_rejects_missing_video_without_mediapipe():

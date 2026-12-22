@@ -34,6 +34,7 @@ if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
 
 from latest_mailbox import LatestMailbox  # noqa: E402
+from online_safety import SafetyChecker  # noqa: E402
 from realtime_bench import summarize_ms  # noqa: E402
 from realtime_engine import PostureEngine  # noqa: E402
 
@@ -102,11 +103,11 @@ def _open_ros(namespace):
             "JointState": JointState, "Marker": Marker, "MarkerArray": MarkerArray}
 
 
-def _publish(ros, result, age_ms):
+def _publish(ros, q, status, age_ms):
     msg = ros["JointState"]()
     msg.header.stamp = ros["node"].get_clock().now().to_msg()
     msg.name = [f"J{i}" for i in range(1, 6)]
-    msg.position = [float(value) for value in result["q_rad"]]
+    msg.position = [float(value) for value in q]
     ros["joint_pub"].publish(msg)
     marker = ros["Marker"]()
     marker.header.frame_id = "base_link"
@@ -123,18 +124,20 @@ def _publish(ros, result, age_ms):
     marker.color.g = 0.92
     marker.color.b = 0.96
     marker.color.a = 1.0
-    detail = result["status"] if age_ms is None else f"{result['status']} | {age_ms:.0f} ms"
+    detail = status if age_ms is None else f"{status} | {age_ms:.0f} ms"
     marker.text = f"online | {detail}"
     ros["marker_pub"].publish(ros["MarkerArray"](markers=[marker]))
 
 
 def run_node(stream, *, out=None, no_ros=True, max_frames=None, namespace=DEFAULT_NAMESPACE,
-             image_scale=None, speed=0.0, engine_kwargs=None, spawn=None):
+             image_scale=None, speed=0.0, engine_kwargs=None, spawn=None, safety=True,
+             clearance_margin_mm=None):
     """Consume a pose stream through the engine; returns the latency summary dict."""
     timings = []
     kwargs = dict(engine_kwargs or {})
     kwargs.setdefault("image_scale", None if image_scale is None else np.asarray(image_scale, dtype=np.float32))
     engine = PostureEngine(timing=timings, **kwargs)
+    checker = SafetyChecker(clearance_margin_mm=clearance_margin_mm) if safety else None
     mailbox = LatestMailbox()
     reader = PoseReader(stream, mailbox, speed=speed)
     ros = None if no_ros else _open_ros(namespace)
@@ -142,7 +145,13 @@ def run_node(stream, *, out=None, no_ros=True, max_frames=None, namespace=DEFAUL
 
     processed = 0
     statuses = []
-    ages_ms, queue_ms = [], []
+    ages_ms, queue_ms, safety_ms = [], [], []
+    safety_checks = blocked = 0
+    violation_counts = {"joint_limits": 0, "step_window": 0, "self_collision": 0}
+    near_singular_frames = workspace_unsupported = 0
+    min_clearance = float("inf")
+    min_condition = float("inf")
+    previous_q = previous_stamp = last_safe_q = None
     first_time = last_time = None
     first_proc = last_proc = None
     start_wall = monotonic()
@@ -164,6 +173,26 @@ def run_node(stream, *, out=None, no_ros=True, max_frames=None, namespace=DEFAUL
             last_time = stamp
             process_start = monotonic_ns()
             result = engine.step(record, record, stamp)
+            q = result["q_rad"]
+            publish_q = q
+            if checker is not None and q is not None:
+                safety_started = monotonic_ns()
+                checked = checker.check(q, previous_q,
+                                        None if previous_stamp is None else stamp - previous_stamp)
+                safety_ms.append((monotonic_ns() - safety_started) / 1e6)
+                safety_checks += 1
+                min_clearance = min(min_clearance, checked["min_clearance_mm"])
+                min_condition = min(min_condition, checked["condition"])
+                near_singular_frames += int(checked["near_singular"])
+                workspace_unsupported += int(checked["workspace_support"] is False)
+                if checked["ok"]:
+                    last_safe_q = q
+                else:
+                    blocked += 1
+                    for reason in checked["violations"]:
+                        violation_counts[reason] = violation_counts.get(reason, 0) + 1
+                    publish_q = last_safe_q
+                previous_q, previous_stamp = q, stamp
             process_end = monotonic_ns()
             if first_proc is None:
                 first_proc = process_start
@@ -173,8 +202,8 @@ def run_node(stream, *, out=None, no_ros=True, max_frames=None, namespace=DEFAUL
             age = None if capture_ns is None else (process_end - int(capture_ns)) / 1e6
             if age is not None:
                 ages_ms.append(age)
-            if ros is not None and result["q_rad"] is not None:
-                _publish(ros, result, age)
+            if ros is not None and publish_q is not None:
+                _publish(ros, publish_q, result["status"], age)
             statuses.append(result["status"])
             processed += 1
     finally:
@@ -211,6 +240,16 @@ def run_node(stream, *, out=None, no_ros=True, max_frames=None, namespace=DEFAUL
         "ros": {"enabled": ros is not None, "namespace": namespace},
         "image_scale": None if engine.image_scale is None
         else [float(x) for x in engine.image_scale],
+        "safety": {
+            "enabled": checker is not None, "checks": safety_checks,
+            "blocked_frames": blocked, "violations": violation_counts,
+            "min_clearance_mm": float(min_clearance) if safety_checks else None,
+            "min_condition": float(min_condition) if safety_checks else None,
+            "near_singular_frames": near_singular_frames,
+            "workspace_unsupported_frames": workspace_unsupported,
+            "timing_ms": summarize_ms(safety_ms),
+            "clearance_margin_mm": None if checker is None else checker.clearance_margin_mm,
+        },
     }
     if reader.error:
         summary["reader_error"] = reader.error
@@ -244,6 +283,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--no-ros", action="store_true", help="skip ROS 2 publishing")
+    parser.add_argument("--no-safety", action="store_true",
+                        help="disable the online limits / collision / singularity check")
+    parser.add_argument("--clearance-margin-mm", type=float, default=None,
+                        help="override the self-collision clearance margin (default from safety asset)")
     parser.add_argument("--out", type=Path, default=None, help="write the summary JSON here")
     parser.add_argument("--max-frames", type=int, default=None)
     parser.add_argument("--namespace", default=DEFAULT_NAMESPACE)
@@ -277,7 +320,9 @@ def main():
             stream = sys.stdin
         summary = run_node(stream, out=args.out, no_ros=args.no_ros, max_frames=args.max_frames,
                            namespace=args.namespace, image_scale=args.image_scale,
-                           speed=args.pace if args.poses is not None else 0.0, spawn=spawn)
+                           speed=args.pace if args.poses is not None else 0.0, spawn=spawn,
+                           safety=not args.no_safety,
+                           clearance_margin_mm=args.clearance_margin_mm)
     finally:
         if handle is not None:
             handle.close()

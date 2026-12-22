@@ -1,0 +1,44 @@
+{
+  "schema": "phase9.safety_proxy.v1",
+  "urdf_sha256": "34e8e7aa7eabce6f145286f116d406adc608b6004893852aff707cd2c403becd",
+  "mesh_sha256": {
+    "base_link": "4da11fe6c7793de541ab632ee7a48a249845710aee01677bf43c449b07dc6992",
+    "link4": "f3981436b5bf21bb015afc33d1181709a36c43aaa864b396638a97d7e9369dd9",
+    "link5": "1f771beef7cd51b8223409ff2bd04342afff9fe7f74d86b136d3c9fb010d0f89"
+  },
+  "seed": 1,
+  "base_grid": {
+    "shape": [
+      130,
+      469,
+      155
+    ],
+    "voxel_m": 0.003,
+    "origin_m": [
+      -0.284741311546974,
+      -0.12349421918036081,
+      -0.38649892203613123
+    ],
+    "padding_m": 0.03,
+    "occupied_voxels": 123411,
+    "samples": 1000000
+  },
+  "wrist_points": {
+    "link4": {
+      "count": 3316,
+      "decimate_m": 0.005,
+      "samples": 8000
+    },
+    "link5": {
+      "count": 2628,
+      "decimate_m": 0.005,
+      "samples": 8000
+    }
+  },
+  "distance_mm": {
+    "dtype": "uint8",
+    "far_mm": 250
+  },
+  "default_clearance_margin_mm": 4.0,
+  "proxy_sha256": "4d9f374e79d33b7f409a5522d8b427fb70180d5f2e9573259fdcf9a7adfea54a"
+}
