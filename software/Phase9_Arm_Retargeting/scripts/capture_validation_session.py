@@ -34,6 +34,7 @@ class CaptureWindow:
         self.destination = destination
         self.camera_index = camera_index
         self.camera = self.writer = None
+        self.image_size = None
         self.active = False
         self.timestamps = []
         self.output_started_ns = None
@@ -87,6 +88,7 @@ class CaptureWindow:
             if self.writer is None:
                 self.destination.mkdir(mode=0o700, parents=True, exist_ok=False)
                 size = (bgr.shape[1], bgr.shape[0])
+                self.image_size = [int(size[0]), int(size[1])]
                 fps = self.camera.get(cv2.CAP_PROP_FPS)
                 self.fps = float(fps if 5 <= fps <= 120 else 30.)
                 self.writer = cv2.VideoWriter(str(self.destination / "original.partial.avi"),
@@ -128,6 +130,7 @@ class CaptureWindow:
         start_s = (0, *ENDS[:-1])
         manifest = {
             "video": "original.avi", "nominal_fps": self.fps,
+            "image_size": self.image_size,
             "frame_time_ms": self.timestamps,
             "stages": [{"id": stage[0], "label": stage[1], "start_s": start, "end_s": end}
                        for stage, start, end in zip(STAGES, start_s, ENDS, strict=True)],

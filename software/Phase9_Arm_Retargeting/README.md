@@ -13,7 +13,7 @@
 
 2026-12-21 已按本流程用本机录像从原始视频完整复跑一次（提取 → 分析 → MoveIt 校验 → RViz 回放录制）：当时的位置跟随产物归档在 `assets/local_validation_01_gate/position_follow/`；同一会话按默认映射（姿态模仿 J1–J5）重跑的产物在 `assets/local_validation_01_gate/` 根目录，说明见其中的 `report.md`，回放视频 `rviz_local_validation.mp4`。
 
-回归测试（14 项：5 项门限对照 + 9 项前臂滚转 / 滤波，含对本机会话与公开录像的逐帧对照）：
+回归测试（当前 32 项：6 项门限 / 尺寸对照 + 9 项前臂滚转 / 滤波 + 17 项实时链路，含对本机会话与公开录像的逐帧对照；本地素材齐全时 32 passed，公开仓库 / CI 干净检出无忽略素材时 31 passed, 1 skipped）：
 
 ```bash
 cd software
@@ -26,7 +26,7 @@ cd software
 
 - **J1–J4**：把机器人上臂（肩→J3）/ 前臂（J3→J5）单位方向拟合到人体肩→肘、肘→腕方向（躯干系 `right/forward/up` → display 轴），残差加 `0.002·‖q−q_prev‖²` 先验；步长窗 400°/s；起始姿态由前 12 个有效帧的中立方向拟合（本机录像 `q0=[-14.25,-33.83,-107.67,6.73,0]°`，残差 3.4e-9）。
 - **J5**：`human_arm.measure_forearm_roll` 用右手 `index−pinky` 在垂直前臂平面内的投影、以肘弯平面法向 `u×f` 为零位测滚转；前 12 帧圆中位定中立（本机 −93.08°）；3 Hz 因果低通 + 400°/s 步长窗；`s5` 由 FK 数值求导得到（+1）。手部点缺失、肘屈曲 <20° 或 `--hold-j5` 时 J5 保持。
-- **限位**：几何预扫边界减 3°：J1 ±177°、J2 −53.31…159°、J3 ±177°、J4 −130.44…73.81°、J5 ±177°（simulation 配置下 72.6% 的帧会被卡住）。
+- **限位**：几何预扫边界减 3°：J1 ±177°、J2 −53.31…159°、J3 ±177°、J4 −130.44…73.81°、J5 ±177°（simulation 配置下 72.6% 的帧会被卡住）。这组数值**硬编码**在 `scripts/posture_follow_preview.py` 的 `GEOMETRIC_LIMITS_DEG`，由 `docs/geometry_limit_prescan.md` 的预扫边界（J2 −56.31/+162.00°、J4 −133.44/+76.81°，J1/J3/J5 在 ±180° 内无新增干涉）统一减 3° 得到，属于模型派生假设而非实测机械限位；B2 任务将收敛为单一配置源。
 - **校验**：`densify`（≤10 ms、≤0.1°）+ MoveIt `/check_state_validity`。
 
 本机录像（`assets/local_validation_01_gate/`，1,124 有效帧 / 883 滚转帧）结果：上臂 / 前臂方向误差中位 1e-5°，肘屈曲相关 0.9998（平均差 0.016°），前臂滚转误差中位 0.98° / P95 6.35°；相似度（每帧 `clip(1−|误差|/90°,0,1)` 平均；`S_arm` 三项、`S_full` 四项）**S_arm 99.985%、S_full 99.48%**（位置跟随 69.2% / 73.6%，4 关节原型 99.985% / 97.5%）；33,892 个加密状态 0 碰撞；J5 范围 −29.85…37.52°。RViz 回放标题 / 图例 / 字幕切换为 `posture follow (J1-J5)`（`preview_summary.json` 的 `"mapping":"posture_follow"`、`j5.mode="forearm_roll"`）。

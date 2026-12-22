@@ -10,6 +10,7 @@ check that the default path reproduces the archived A/B evidence bit for bit.
 from __future__ import annotations
 
 import csv
+import json
 import sys
 from pathlib import Path
 
@@ -161,3 +162,27 @@ def test_gated_local_session_matches_archived_result():
     archived = np.array([[float(r[k]) if r[k] else np.nan for k in ("right_m", "forward_m", "up_m")]
                          for r in rows])
     assert np.allclose(archived, tracked["signal"], equal_nan=True, atol=1e-12, rtol=0)
+
+
+def test_image_scale_uses_archive_and_rejects_missing_hand_hints(tmp_path):
+    pytest.importorskip("cv2")
+    from analyze_validation_session import image_scale
+
+    gate = PHASE9 / "assets/local_validation_01_gate"
+    assert image_scale(gate).tolist() == [1280., 720.]
+
+    clean_image = {
+        "left_shoulder": (0.35, 0.50), "right_shoulder": (0.65, 0.50),
+        "left_wrist": (0.50, 0.62), "left_index": (0.44, 0.64),
+        "left_pinky": (0.56, 0.64), "left_thumb": (0.50, 0.56),
+        "right_wrist": (0.85, 0.30),
+    }
+    hints = [_frame(0, _landmarks(image=clean_image))]
+    manifest = tmp_path / "capture.json"
+    manifest.write_text(json.dumps({"image_size": [640, 480]}))
+    assert image_scale(tmp_path, hints).tolist() == [640., 480.]
+    manifest.write_text(json.dumps({}))
+    # No hand hints: the 2D gate is inactive anyway, so no scale is required.
+    assert image_scale(tmp_path, hints=[_frame(0, _landmarks())]) is None
+    with pytest.raises(RuntimeError, match="image_size"):
+        image_scale(tmp_path, hints)
