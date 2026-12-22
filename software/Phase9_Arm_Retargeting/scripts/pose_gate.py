@@ -97,6 +97,90 @@ def has_hand_hints(hints, side="right"):
     return False
 
 
+class GateTracker:
+    """Stateful single-frame form of the torso-cache + wrist-overlap gate.
+
+    Feed frames in timestamp order with :meth:`update`; each result is the
+    record ``track_signals`` would append for that frame.  Both paths share
+    this implementation, so an online stream and the offline batch run stay
+    numerically identical for the same frame sequence.
+    """
+
+    def __init__(self, *, side="right", confidence=CONFIDENCE, neutral_frames=NEUTRAL_FRAMES,
+                 max_cache_s=MAX_CACHE_S, max_shoulder_rotation_deg=MAX_SHOULDER_DRIFT_DEG,
+                 palm_margin=MAX_PALM_DISTANCE, clean_frames=CLEAN_FRAMES,
+                 torso_cache=True, wrist_gate=True):
+        self.side = side
+        self.confidence = confidence
+        self.neutral_frames = neutral_frames
+        self.max_cache_s = max_cache_s
+        self.max_shoulder_rotation_deg = max_shoulder_rotation_deg
+        self.palm_margin = palm_margin
+        self.clean_frames = clean_frames
+        self.torso_cache = torso_cache
+        self.wrist_gate = wrist_gate
+        self.normal = DiagnosticPreview(neutral_frames)
+        self.last_basis = None
+        self.last_shoulder = None
+        self.last_time = -np.inf
+        self.clean_after_block = clean_frames
+        self.tracked_wrist = f"{side}_wrist"
+
+    def update(self, frame, hint, t, image_scale=None):
+        side, confidence = self.side, self.confidence
+        points = hint["landmarks"]
+        wrist = frame["landmarks"].get(self.tracked_wrist)
+        quality = min(wrist["presence"], wrist["visibility"]) if wrist else 0.
+        arm = measure_arm(frame, side, confidence)
+        current_shoulder = shoulders(points, confidence)
+        torso = arm["status"]
+        if (current_shoulder is not None and torso != "torso_degenerate"
+                and all(reliable(points, name, confidence) for name in ("left_hip", "right_hip"))):
+            shoulder_center = (camera_point(points, "left_shoulder") + camera_point(points, "right_shoulder")) / 2
+            hip_center = (camera_point(points, "left_hip") + camera_point(points, "right_hip")) / 2
+            up = shoulder_center - hip_center
+            up = normed(up - (up @ current_shoulder) * current_shoulder, .05)
+            self.last_basis = np.column_stack([current_shoulder, np.cross(up, current_shoulder), up])
+            self.last_shoulder, self.last_time = current_shoulder, t
+            torso = "torso_current"
+        elif (self.torso_cache and self.normal.reference is not None and torso == "torso_low_confidence"
+              and self.last_basis is not None and current_shoulder is not None
+              and t - self.last_time <= self.max_cache_s
+              and current_shoulder @ self.last_shoulder >= np.cos(np.deg2rad(self.max_shoulder_rotation_deg))):
+            torso = "torso_cached"
+            if all(reliable(points, name, confidence) for name in (f"{side}_elbow", f"{side}_wrist")):
+                delta = camera_point(points, f"{side}_wrist") - camera_point(points, f"{side}_shoulder")
+                arm = {"status": "visible", "shoulder_to_wrist_m": delta @ self.last_basis}
+            else:
+                arm = {"status": "arm_low_confidence"}
+
+        wrist_status = (image_wrist_status(points, image_scale, side=side, confidence=confidence,
+                                           palm_margin=self.palm_margin)
+                        if self.wrist_gate else "visible")
+        if wrist_status != "visible":
+            self.clean_after_block = 0
+        else:
+            self.clean_after_block += 1
+            if self.clean_after_block < self.clean_frames:
+                wrist_status = "wrist_reacquiring"
+        if self.normal.reference is not None and wrist_status != "visible":
+            arm = {"status": wrist_status}
+
+        segments = lengths = None
+        if arm["status"] == "visible" and self.last_basis is not None:
+            shoulder = camera_point(points, f"{side}_shoulder")
+            elbow = camera_point(points, f"{side}_elbow")
+            wrist_point = camera_point(points, f"{side}_wrist")
+            upper, forearm = elbow - shoulder, wrist_point - elbow
+            segments = np.stack([normed(upper @ self.last_basis), normed(forearm @ self.last_basis)])
+            lengths = np.array([np.linalg.norm(upper), np.linalg.norm(forearm)])
+
+        target = self.normal.update(arm)
+        return {"signal": target["displacement_m"], "status": target["status"],
+                "torso": torso, "wrist": wrist_status, "segments": segments,
+                "lengths": lengths, "quality": quality}
+
+
 def track_signals(frames, hints, t, image_scale=None, *, side="right", confidence=CONFIDENCE,
                   neutral_frames=NEUTRAL_FRAMES, max_cache_s=MAX_CACHE_S,
                   max_shoulder_rotation_deg=MAX_SHOULDER_DRIFT_DEG,
@@ -121,68 +205,23 @@ def track_signals(frames, hints, t, image_scale=None, *, side="right", confidenc
     lengths = np.full((count, 2), np.nan)
     quality = np.zeros(count)
     state, torso_state, wrist_state = [], [], []
-    normal = DiagnosticPreview(neutral_frames)
-    last_basis = last_shoulder = None
-    last_time = -np.inf
     # The plain confidence path has no occlusion episode to recover from, so the
     # palm-overlap gate is only engaged when the hints actually carry hand detail.
-    wrist_gate = wrist_gate and has_hand_hints(hints, side)
-    clean_after_block = clean_frames
-    tracked_wrist = f"{side}_wrist"
-
+    gate = GateTracker(side=side, confidence=confidence, neutral_frames=neutral_frames,
+                       max_cache_s=max_cache_s, max_shoulder_rotation_deg=max_shoulder_rotation_deg,
+                       palm_margin=palm_margin, clean_frames=clean_frames, torso_cache=torso_cache,
+                       wrist_gate=bool(wrist_gate and has_hand_hints(hints, side)))
     for i, (frame, hint) in enumerate(zip(frames, hints, strict=True)):
-        points = hint["landmarks"]
-        wrist = frame["landmarks"].get(tracked_wrist)
-        quality[i] = min(wrist["presence"], wrist["visibility"]) if wrist else 0.
-        arm = measure_arm(frame, side, confidence)
-        current_shoulder = shoulders(points, confidence)
-        torso = arm["status"]
-        if (current_shoulder is not None and torso != "torso_degenerate"
-                and all(reliable(points, name, confidence) for name in ("left_hip", "right_hip"))):
-            shoulder_center = (camera_point(points, "left_shoulder") + camera_point(points, "right_shoulder")) / 2
-            hip_center = (camera_point(points, "left_hip") + camera_point(points, "right_hip")) / 2
-            up = shoulder_center - hip_center
-            up = normed(up - (up @ current_shoulder) * current_shoulder, .05)
-            last_basis = np.column_stack([current_shoulder, np.cross(up, current_shoulder), up])
-            last_shoulder, last_time = current_shoulder, t[i]
-            torso = "torso_current"
-        elif (torso_cache and normal.reference is not None and torso == "torso_low_confidence"
-              and last_basis is not None and current_shoulder is not None
-              and t[i] - last_time <= max_cache_s
-              and current_shoulder @ last_shoulder >= np.cos(np.deg2rad(max_shoulder_rotation_deg))):
-            torso = "torso_cached"
-            if all(reliable(points, name, confidence) for name in (f"{side}_elbow", f"{side}_wrist")):
-                delta = camera_point(points, f"{side}_wrist") - camera_point(points, f"{side}_shoulder")
-                arm = {"status": "visible", "shoulder_to_wrist_m": delta @ last_basis}
-            else:
-                arm = {"status": "arm_low_confidence"}
-
-        wrist_status = (image_wrist_status(points, image_scale, side=side, confidence=confidence,
-                                           palm_margin=palm_margin)
-                        if wrist_gate else "visible")
-        if wrist_status != "visible":
-            clean_after_block = 0
-        else:
-            clean_after_block += 1
-            if clean_after_block < clean_frames:
-                wrist_status = "wrist_reacquiring"
-        if normal.reference is not None and wrist_status != "visible":
-            arm = {"status": wrist_status}
-
-        if arm["status"] == "visible" and last_basis is not None:
-            shoulder = camera_point(points, f"{side}_shoulder")
-            elbow = camera_point(points, f"{side}_elbow")
-            wrist_point = camera_point(points, f"{side}_wrist")
-            upper, forearm = elbow - shoulder, wrist_point - elbow
-            segments[i] = np.stack([normed(upper @ last_basis), normed(forearm @ last_basis)])
-            lengths[i] = [np.linalg.norm(upper), np.linalg.norm(forearm)]
-
-        target = normal.update(arm)
-        state.append(target["status"])
-        torso_state.append(torso)
-        wrist_state.append(wrist_status)
-        if target["displacement_m"] is not None:
-            signal[i] = target["displacement_m"]
+        obs = gate.update(frame, hint, t[i], image_scale)
+        quality[i] = obs["quality"]
+        if obs["signal"] is not None:
+            signal[i] = obs["signal"]
+        if obs["segments"] is not None:
+            segments[i] = obs["segments"]
+            lengths[i] = obs["lengths"]
+        state.append(obs["status"])
+        torso_state.append(obs["torso"])
+        wrist_state.append(obs["wrist"])
 
     return {
         "signal": signal,

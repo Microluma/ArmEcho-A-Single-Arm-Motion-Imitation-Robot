@@ -1,0 +1,262 @@
+"""Incremental (single-frame) Phase 9 posture-follow engine (RT-01).
+
+Stateful form of the default `posture_follow_preview.solve` mapping:
+  pose frame -> GateTracker (torso cache / wrist overlap)
+             -> neutral calibration (first 12 frames ending at the first
+                tracking frame, directions + forearm-roll neutral)
+             -> J1-J4 direction least-squares fit with prior + 400 deg/s step
+                window + joint limits
+             -> J5 forearm-roll 3 Hz causal low-pass + step window
+             -> joint vector q (rad)
+
+No ROS dependency: one `step()` call per frame, frame records use the same
+`phase9.human_pose.v1` schema as `pose_frames.jsonl`.  Feeding an archived
+session reproduces `assets/local_validation_01_gate/local_tcp_preview.npz`
+(see `tests/test_realtime_engine.py`).
+
+Differences from the batch solve (edge cases only, documented on purpose):
+  * nothing is emitted before calibration completes (`q_rad` is None while the
+    first `neutral_frames` frames are buffered; the batch solve reports the
+    calibrated q0 for those past frames);
+  * the roll-neutral fallback when the calibration window holds fewer than 3
+    valid hand-roll samples uses the samples seen so far instead of the whole
+    recording.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+from arm5dof.se3 import se3_exp
+from human_arm import measure_forearm_roll, read_frames
+from pose_gate import CONFIDENCE, NEUTRAL_FRAMES, GateTracker
+from posture_follow_preview import (DEFAULT_PRIOR_WEIGHT, DEFAULT_RATE_DEG_S,
+                                    GEOMETRIC_LIMITS_DEG, J5_REFERENCE_DEG, ROLL_CUTOFF_HZ,
+                                    calibrate, fit_directions, j5_sign, settings, wrap_deg)
+from workspace_core import audited_model
+
+PROJECT = Path(__file__).resolve().parents[1]
+SOFTWARE = PROJECT.parent
+URDF = SOFTWARE / "ros2_ws/src/arm5dof_description/urdf/arm_5dof.urdf"
+
+
+def _origin_matrix(joint):
+    origin = joint.find("origin")
+    matrix = np.eye(4)
+    matrix[:3, 3] = np.fromstring(origin.attrib["xyz"], sep=" ")
+    matrix[:3, :3] = Rotation.from_euler("xyz", np.fromstring(origin.attrib["rpy"], sep=" ")).as_matrix()
+    return matrix
+
+
+class ShapeKinematics:
+    """URDF-free copy of align_recorded_posture.ShapeModel (same numbers, no rclpy)."""
+
+    def __init__(self, model, tcp):
+        self.screws = model.slist.T
+        self.home_tcp = (model.M @ tcp)[:3, 3]
+        joints = {n.attrib["name"]: n for n in ET.parse(URDF).getroot().findall("joint")}
+        pose = np.eye(4)
+        points = []
+        for i in range(1, 6):
+            pose = pose @ _origin_matrix(joints[f"J{i}"])
+            if i in (3, 5):
+                points.append(pose[:3, 3].copy())
+        self.home_points = np.asarray(points)
+
+    def tcp_and_segments(self, q):
+        pose = np.eye(4)
+        points, axes = [], []
+        for i, (screw, angle) in enumerate(zip(self.screws, q, strict=True)):
+            if i in (2, 4):
+                points.append(pose[:3, :3] @ self.home_points[(i-2)//2] + pose[:3, 3])
+            rot, trans = pose[:3, :3], pose[:3, 3]
+            w = rot @ screw[:3]
+            axes.append((w, rot @ screw[3:] + np.cross(trans, w)))
+            pose = pose @ se3_exp(screw, angle)
+        tcp = pose[:3, :3] @ self.home_tcp + pose[:3, 3]
+        w, v = np.asarray(axes).transpose(1, 0, 2)
+        point_jac = [np.cross(w, p) + v for p in (*points, tcp)]
+        point_jac[0][2:] = 0
+        point_jac[1][4:] = 0
+        shoulder = np.zeros(3)
+        displacement = np.diff(np.vstack((shoulder, points)), axis=0)
+        n = np.linalg.norm(displacement, axis=1)
+        u = displacement / n[:, None]
+        dup = np.stack((point_jac[0], point_jac[1] - point_jac[0])).transpose(0, 2, 1)
+        project = (np.eye(3) - u[:, :, None] * u[:, None, :]) / n[:, None, None]
+        return tcp, u, point_jac[2].T, project @ dup
+
+
+class PostureEngine:
+    """Frame-by-frame J1-J5 posture imitation with the offline defaults."""
+
+    def __init__(self, *, model=None, tcp=None, shape=None, display=None, limits_deg=None,
+                 preview_cfg=None, rate_limit_deg_s=DEFAULT_RATE_DEG_S,
+                 prior_weight=DEFAULT_PRIOR_WEIGHT, hold_j5=False, wrist_gate=True,
+                 side="right", confidence=CONFIDENCE, image_scale=None, seed=9):
+        upright = None
+        if preview_cfg is None or display is None:
+            preview_cfg, upright = settings()
+        self.preview_cfg = preview_cfg
+        self.neutral_frames = int(preview_cfg["neutral_frames"])
+        if model is None or tcp is None:
+            model, tcp = audited_model()
+        self.model = model
+        self.shape = shape or ShapeKinematics(model, tcp)
+        self.display = display if display is not None else Rotation.from_euler("xyz", upright["rpy_rad"])
+        self._display_inv = self.display.inv()
+        limits_deg = GEOMETRIC_LIMITS_DEG if limits_deg is None else limits_deg
+        self.joint_limits = np.deg2rad(np.asarray(limits_deg, dtype=float))
+        self.lower, self.upper = self.joint_limits[:, 0], self.joint_limits[:, 1]
+        self.rate_limit_deg_s = float(rate_limit_deg_s)
+        self.prior_weight = float(prior_weight)
+        self.hold_j5 = bool(hold_j5)
+        self.side = side
+        self.confidence = confidence
+        self.image_scale = image_scale
+        self.seed = seed
+        self.gate = GateTracker(side=side, confidence=confidence, neutral_frames=NEUTRAL_FRAMES,
+                                wrist_gate=wrist_gate)
+
+        self.calibrated = False
+        self.q = None
+        self.q0 = None
+        self.calibration = None
+        self.solver_failed_frames = []
+        self._index = 0
+        self._prev_t = None
+        self._buffer = []          # last neutral_frames (target, phi_deg) pairs
+        self._phi_seen = []        # finite roll samples seen before calibration
+        self._roll_neutral = np.nan
+        self._roll_available = False
+        self._roll_value = 0.0
+        self._roll_delta = None
+        self._sign = 1.0
+
+    # -- calibration -----------------------------------------------------
+    def _neutral_roll(self, window_phi):
+        sample = np.asarray(window_phi, dtype=float)
+        sample = sample[np.isfinite(sample)]
+        if len(sample) < 3:
+            sample = np.asarray([p for p in self._phi_seen if np.isfinite(p)], dtype=float)
+        if len(sample) < 3:
+            return np.nan
+        radians = np.deg2rad(sample)
+        return float(np.rad2deg(np.arctan2(np.median(np.sin(radians)), np.median(np.cos(radians)))))
+
+    def _calibrate(self, targets, phis):
+        neutral = np.median(np.stack(targets), axis=0)
+        neutral = neutral / np.linalg.norm(neutral, axis=1, keepdims=True)
+        rng = np.random.default_rng(self.seed)
+        reference = np.deg2rad(self.preview_cfg["reference_q_deg"])
+        seeds = [reference, np.zeros(5), *rng.uniform(self.lower, self.upper, (60, 5))]
+        q0, error, margin = calibrate(self.shape, neutral, self.lower, self.upper, seeds)
+        q0[4] = np.deg2rad(J5_REFERENCE_DEG)
+        self.q0 = q0.copy()
+        self.q = q0.copy()
+        self._roll_neutral = self._neutral_roll(phis)
+        self._roll_available = bool(np.isfinite(self._roll_neutral)) and not self.hold_j5
+        self._sign = j5_sign(self.shape, self.model, q0)
+        self.calibration = {"direction_residual": float(error), "min_limit_margin_deg": margin,
+                            "roll_neutral_deg": None if not np.isfinite(self._roll_neutral)
+                            else float(self._roll_neutral), "j5_sign": self._sign,
+                            "roll_available": self._roll_available}
+        self.calibrated = True
+        self._buffer = []
+        self._phi_seen = []
+
+    # -- one frame --------------------------------------------------------
+    def step(self, frame, hint=None, time_s=None, image_scale=None):
+        """Process one pose frame and return its joint state and diagnostics."""
+        hint = frame if hint is None else hint
+        t = frame["source_time_ms"] / 1000. if time_s is None else float(time_s)
+        scale = self.image_scale if image_scale is None else image_scale
+        index, prev_t = self._index, self._prev_t
+        self._index += 1
+
+        obs = self.gate.update(frame, hint, t, scale)
+        segments = obs["segments"]
+        target = (self._display_inv.apply(segments)
+                  if segments is not None and np.isfinite(segments[0]).all() else None)
+        phi_obs = measure_forearm_roll(hint, self.side, self.confidence)
+        phi = float(phi_obs["roll_deg"]) if phi_obs["status"] == "visible" else np.nan
+        if np.isfinite(phi):
+            self._phi_seen.append(phi)
+        self._buffer.append((target if target is not None else np.full((2, 3), np.nan), phi))
+        if len(self._buffer) > self.neutral_frames:
+            self._buffer.pop(0)
+
+        if (not self.calibrated and obs["status"] == "tracking" and target is not None):
+            targets = [item[0] for item in self._buffer]
+            phis = [item[1] for item in self._buffer]
+            self._calibrate(targets, phis)
+
+        ok = (self.calibrated and obs["status"] == "tracking" and target is not None)
+        dt = None if prev_t is None else t - prev_t
+
+        solver_failed = step_limited = False
+        delta = None
+        if self._roll_available and ok and np.isfinite(phi):
+            delta = float(wrap_deg(phi - self._roll_neutral))
+            dt_filter = 0. if dt is None else min(dt, 1. / 30.)
+            alpha = 1. if dt_filter <= 0 else 1. - np.exp(-2. * np.pi * ROLL_CUTOFF_HZ * dt_filter)
+            self._roll_value += alpha * float(wrap_deg(delta - self._roll_value))
+        self._roll_delta = delta
+
+        if self.calibrated:
+            if ok and index > 0:
+                step_rad = np.deg2rad(self.rate_limit_deg_s * (0. if dt is None else dt))
+                lo = np.maximum(self.lower, self.q - step_rad)
+                hi = np.minimum(self.upper, self.q + step_rad)
+                result = fit_directions(self.shape, self.q, target, self.q, self.prior_weight, lo, hi)
+                candidate = self.q.copy()
+                if np.isfinite(result.x).all():
+                    candidate = result.x.copy()
+                    step_limited = bool(np.any(np.isclose(np.abs(candidate - self.q), step_rad,
+                                                           atol=1e-7, rtol=0)))
+                else:
+                    self.solver_failed_frames.append(index)
+                    solver_failed = True
+                if self._roll_available:
+                    desired = np.deg2rad(J5_REFERENCE_DEG + self._sign * self._roll_value)
+                else:
+                    desired = np.deg2rad(J5_REFERENCE_DEG)
+                j5 = float(np.clip(desired, max(self.lower[4], self.q[4] - step_rad),
+                                   min(self.upper[4], self.q[4] + step_rad)))
+                candidate[4] = j5
+                self.q = candidate
+            # frames that are not tracking (or index 0) hold the previous pose
+
+        self._prev_t = t
+        if self.calibrated:
+            q = self.q.copy()
+        else:
+            q = self.q if self.q is None else self.q.copy()
+        return {
+            "frame_id": frame.get("frame_id", index), "time_s": t,
+            "status": obs["status"], "torso": obs["torso"], "wrist": obs["wrist"],
+            "calibrated": self.calibrated, "q_rad": q,
+            "target": None if target is None else target.copy(),
+            "roll_deg": None if not np.isfinite(phi) else phi,
+            "roll_delta_deg": delta,
+            "roll_filtered_deg": float(self._roll_value) if self._roll_available else None,
+            "solver_failed": solver_failed, "step_limited": step_limited,
+        }
+
+
+def run_session(session, *, engine=None, image_scale=None, frames=None, hints=None):
+    """Feed one archived session through a fresh engine; returns (engine, results)."""
+    session = Path(session)
+    if frames is None:
+        with (session / "pose_frames.jsonl").open(encoding="utf-8") as stream:
+            frames = list(read_frames(stream))
+    hints = frames if hints is None else hints
+    if engine is None:
+        engine = PostureEngine(image_scale=image_scale)
+    results = [engine.step(frame, hint, frame["source_time_ms"] / 1000.)
+               for frame, hint in zip(frames, hints, strict=True)]
+    return engine, results
