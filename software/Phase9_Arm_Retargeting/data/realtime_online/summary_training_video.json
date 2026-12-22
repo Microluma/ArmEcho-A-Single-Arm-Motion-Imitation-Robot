@@ -1,95 +1,95 @@
 {
-  "processed": 268,
+  "processed": 266,
   "frames_read": 300,
   "malformed_lines": 0,
-  "dropped_by_queue": 32,
+  "dropped_by_queue": 34,
   "max_frames": null,
   "calibrated": true,
   "calibration": {
-    "direction_residual": 4.5732280196184954e-09,
-    "min_limit_margin_deg": 41.21772976957202,
-    "roll_neutral_deg": -40.41422048705795,
+    "direction_residual": 5.032278554520983e-09,
+    "min_limit_margin_deg": 41.170846467646435,
+    "roll_neutral_deg": -40.72137420938797,
     "j5_sign": 1.0,
     "roll_available": true
   },
   "status_counts": {
     "calibrating": 11,
-    "tracking": 257
+    "tracking": 255
   },
   "solver_failed_frames": [],
   "latency_ms": {
     "end_to_end_from_capture": {
-      "n": 268,
-      "median_ms": 22.3467675,
-      "p95_ms": 29.18397089999999,
-      "max_ms": 1356.682381,
-      "mean_ms": 27.663033291044773
+      "n": 266,
+      "median_ms": 24.0010645,
+      "p95_ms": 33.52860025,
+      "max_ms": 1445.451864,
+      "mean_ms": 29.411502462406013
     },
     "queue_wait": {
-      "n": 268,
-      "median_ms": 0.11830099999999999,
-      "p95_ms": 0.17573414999999998,
-      "max_ms": 29.291072,
-      "mean_ms": 0.2180864701492537
+      "n": 266,
+      "median_ms": 0.128355,
+      "p95_ms": 0.19811175,
+      "max_ms": 31.510719,
+      "mean_ms": 0.24329707894736835
     },
     "engine_total": {
-      "n": 268,
-      "median_ms": 4.240760500124452,
-      "p95_ms": 7.582945550075236,
-      "max_ms": 1337.3691249998956,
-      "mean_ms": 9.531331947775824
+      "n": 266,
+      "median_ms": 4.558049499792105,
+      "p95_ms": 9.161899500668369,
+      "max_ms": 1428.9970999998332,
+      "mean_ms": 10.306743387192732
     }
   },
   "stages_ms": {
     "gate": {
-      "n": 268,
-      "median_ms": 0.36066849997951067,
-      "p95_ms": 0.5987116496271483,
-      "max_ms": 0.6777379994673538,
-      "mean_ms": 0.38846786942621525
+      "n": 266,
+      "median_ms": 0.40614550016471185,
+      "p95_ms": 0.7291819993042736,
+      "max_ms": 0.9669070004747482,
+      "mean_ms": 0.4361204887265243
     },
     "roll": {
-      "n": 268,
-      "median_ms": 0.15312449977500364,
-      "p95_ms": 0.2731527504238329,
-      "max_ms": 0.3010279997397447,
-      "mean_ms": 0.16569128733048707
+      "n": 266,
+      "median_ms": 0.16514900107722497,
+      "p95_ms": 0.3306829999019101,
+      "max_ms": 0.526861998878303,
+      "mean_ms": 0.1854722143851765
     },
     "calibrate": {
-      "n": 268,
+      "n": 266,
       "median_ms": 0.0,
       "p95_ms": 0.0,
-      "max_ms": 1333.9007730000958,
-      "mean_ms": 4.9772416902988645
+      "max_ms": 1425.284984999962,
+      "mean_ms": 5.358214229323165
     },
     "filter": {
-      "n": 268,
-      "median_ms": 0.007377999736490892,
-      "p95_ms": 0.013330900583241599,
-      "max_ms": 0.018884999917645473,
-      "mean_ms": 0.007934003711689817
+      "n": 266,
+      "median_ms": 0.010848999409063254,
+      "p95_ms": 0.020730499272758607,
+      "max_ms": 0.03100700087088626,
+      "mean_ms": 0.011604473624366188
     },
     "solve": {
-      "n": 268,
-      "median_ms": 3.706001000409742,
-      "p95_ms": 6.723136100254123,
-      "max_ms": 10.27214100031415,
-      "mean_ms": 3.956110402984464
+      "n": 266,
+      "median_ms": 3.926362000129302,
+      "p95_ms": 8.24827774977166,
+      "max_ms": 13.135936000253423,
+      "mean_ms": 4.274491007473765
     },
     "total": {
-      "n": 268,
-      "median_ms": 4.240760500124452,
-      "p95_ms": 7.582945550075236,
-      "max_ms": 1337.3691249998956,
-      "mean_ms": 9.531331947775824
+      "n": 266,
+      "median_ms": 4.558049499792105,
+      "p95_ms": 9.161899500668369,
+      "max_ms": 1428.9970999998332,
+      "mean_ms": 10.306743387192732
     }
   },
   "pacing": {
-    "first_source_time_s": 0.016,
+    "first_source_time_s": 0.018,
     "last_source_time_s": 11.96,
-    "wall_span_s": 17.355317674000617,
-    "active_span_s": 11.931847919,
-    "processed_hz": 22.4608964025801
+    "wall_span_s": 17.43314873899908,
+    "active_span_s": 11.92164426,
+    "processed_hz": 22.312358446434637
   },
   "ros": {
     "enabled": false,
@@ -101,7 +101,7 @@
   ],
   "safety": {
     "enabled": true,
-    "checks": 257,
+    "checks": 255,
     "blocked_frames": 0,
     "violations": {
       "joint_limits": 0,
@@ -109,15 +109,15 @@
       "self_collision": 0
     },
     "min_clearance_mm": 102.0,
-    "min_condition": 72.1663276948434,
-    "near_singular_frames": 145,
+    "min_condition": 69.2297834966619,
+    "near_singular_frames": 148,
     "workspace_unsupported_frames": 5,
     "timing_ms": {
-      "n": 257,
-      "median_ms": 0.800107,
-      "p95_ms": 1.084404,
-      "max_ms": 1.181062,
-      "mean_ms": 0.7412142684824903
+      "n": 255,
+      "median_ms": 0.767833,
+      "p95_ms": 1.2190885999999999,
+      "max_ms": 1.287201,
+      "mean_ms": 0.7917010274509805
     },
     "clearance_margin_mm": 4.0
   },
