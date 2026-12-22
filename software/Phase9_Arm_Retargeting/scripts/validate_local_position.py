@@ -19,6 +19,7 @@ from scipy.spatial.transform import Rotation
 from collision_filter import live_collisions
 from diagnose_position_preview import error_distribution
 from plan_grasp_paths import CHECK_ANGLE_DEG, CHECK_TIME_S, active_model, densify
+from roll_filter import add_roll_filter_arguments, roll_filter_kwargs_from_args
 from solve_position_preview import WORKSPACE, rescale_settings, solve_frame, tcp_position
 from workspace_core import audited_model, evaluate_batch
 
@@ -73,11 +74,13 @@ def main():
                     help="posture (default, J1-J5) or the legacy TCP-position preview")
     ap.add_argument("--hold-j5", action="store_true",
                     help="posture only: keep J5 at the reference angle instead of following the forearm roll")
+    add_roll_filter_arguments(ap)
     args = ap.parse_args()
     session = args.session
     if args.mapping == "posture":
         from posture_follow_preview import run
-        report = run(session, session, hold_j5=args.hold_j5)
+        report = run(session, session, hold_j5=args.hold_j5,
+                     **roll_filter_kwargs_from_args(args))
         print(json.dumps(report, indent=2, ensure_ascii=False))
         return
     cfg, upright = rescale_settings()

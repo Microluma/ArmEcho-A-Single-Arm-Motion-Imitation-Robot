@@ -37,6 +37,7 @@ from latest_mailbox import LatestMailbox  # noqa: E402
 from online_safety import SafetyChecker  # noqa: E402
 from realtime_bench import summarize_ms  # noqa: E402
 from realtime_engine import PostureEngine  # noqa: E402
+from roll_filter import add_roll_filter_arguments, roll_filter_kwargs_from_args  # noqa: E402
 
 PROJECT = Path(__file__).resolve().parents[1]
 DEFAULT_NAMESPACE = "/phase9/realtime"
@@ -228,6 +229,7 @@ def run_node(stream, *, out=None, no_ros=True, max_frames=None, namespace=DEFAUL
         "processed": processed, "frames_read": reader.lines, "malformed_lines": reader.malformed,
         "dropped_by_queue": mailbox.replaced, "max_frames": max_frames,
         "calibrated": engine.calibrated, "calibration": engine.calibration,
+        "roll_filter": engine.roll_filter.describe(),
         "status_counts": counts, "solver_failed_frames": engine.solver_failed_frames,
         "latency_ms": {
             "end_to_end_from_capture": summarize_ms(ages_ms),
@@ -287,6 +289,7 @@ def main():
                         help="disable the online limits / collision / singularity check")
     parser.add_argument("--clearance-margin-mm", type=float, default=None,
                         help="override the self-collision clearance margin (default from safety asset)")
+    add_roll_filter_arguments(parser)
     parser.add_argument("--out", type=Path, default=None, help="write the summary JSON here")
     parser.add_argument("--max-frames", type=int, default=None)
     parser.add_argument("--namespace", default=DEFAULT_NAMESPACE)
@@ -322,7 +325,8 @@ def main():
                            namespace=args.namespace, image_scale=args.image_scale,
                            speed=args.pace if args.poses is not None else 0.0, spawn=spawn,
                            safety=not args.no_safety,
-                           clearance_margin_mm=args.clearance_margin_mm)
+                           clearance_margin_mm=args.clearance_margin_mm,
+                           engine_kwargs=roll_filter_kwargs_from_args(args))
     finally:
         if handle is not None:
             handle.close()

@@ -84,6 +84,7 @@ def test_node_paced_stream_calibrates_and_bounds_queue():
     assert summary["calibrated"] is True
     assert summary["status_counts"].get("tracking", 0) > 0
     assert summary["solver_failed_frames"] == []
+    assert summary["roll_filter"] == {"mode": "fixed", "cutoff_hz": 3.0}
     assert summary["latency_ms"]["queue_wait"]["n"] == summary["processed"]
     assert summary["latency_ms"]["engine_total"]["n"] == summary["processed"]
     # archived pose frames carry no capture_monotonic_ns
@@ -94,6 +95,20 @@ def test_node_paced_stream_calibrates_and_bounds_queue():
     assert summary["safety"]["blocked_frames"] == 0
     assert summary["safety"]["violations"] == {"joint_limits": 0, "step_window": 0, "self_collision": 0}
     assert summary["safety"]["min_clearance_mm"] > 50.0
+
+
+def test_node_accepts_one_euro_roll_filter_switch():
+    lines = _archived_lines(300)
+    summary = run_node(io.StringIO("".join(lines)), no_ros=True, speed=5.0,
+                       image_scale=ARCHIVED_IMAGE_SCALE, safety=False,
+                       engine_kwargs={"roll_filter": "one_euro"})
+    assert summary["calibrated"] is True
+    assert summary["status_counts"].get("tracking", 0) > 0
+    assert summary["roll_filter"]["mode"] == "one_euro"
+    assert summary["roll_filter"]["min_cutoff_hz"] == 1.5
+    assert summary["roll_filter"]["beta"] == 0.15
+    assert summary["roll_filter"]["max_cutoff_hz"] == 12.0
+    assert summary["solver_failed_frames"] == []
 
 
 def test_node_unpaced_burst_drops_stale_frames():

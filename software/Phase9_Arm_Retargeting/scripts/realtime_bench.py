@@ -22,6 +22,7 @@ import numpy as np
 
 from human_arm import read_frames
 from realtime_engine import PostureEngine
+from roll_filter import add_roll_filter_arguments, roll_filter_kwargs_from_args
 
 PROJECT = Path(__file__).resolve().parents[1]
 DEFAULT_SESSION = PROJECT / "assets/local_validation_01_gate"
@@ -100,7 +101,8 @@ def _resolve_image_scale(session, image_scale):
 
 
 def run_bench(session, *, image_scale=None, speed=1.0, jitter_ms=0.0, drop_rate=0.0,
-              max_frames=None, seed=0, engine=None, archive=True, now=perf_counter, snooze=sleep):
+              max_frames=None, seed=0, engine=None, engine_kwargs=None, archive=True,
+              now=perf_counter, snooze=sleep):
     """Paced replay of one archived session; returns the latency summary dict."""
     session = Path(session)
     if speed <= 0:
@@ -114,7 +116,7 @@ def run_bench(session, *, image_scale=None, speed=1.0, jitter_ms=0.0, drop_rate=
     scale = _resolve_image_scale(session, image_scale)
     timings = []
     if engine is None:
-        engine = PostureEngine(image_scale=scale, timing=timings)
+        engine = PostureEngine(image_scale=scale, timing=timings, **dict(engine_kwargs or {}))
     elif engine.timing is None:
         engine.timing = timings
     else:
@@ -173,6 +175,7 @@ def run_bench(session, *, image_scale=None, speed=1.0, jitter_ms=0.0, drop_rate=
                    "scope": "engine + replay queue only; excludes camera capture, MediaPipe and ROS/RViz"},
         "inference_reference": INFERENCE_REFERENCE_MS,
         "engine": {"calibrated": engine.calibrated, "calibration": engine.calibration,
+                   "roll_filter": engine.roll_filter.describe(),
                    "solver_failed_frames": engine.solver_failed_frames},
     }
 
@@ -214,6 +217,7 @@ def main():
     parser.add_argument("--max-frames", type=int, default=None)
     parser.add_argument("--image-scale", nargs=2, type=float, default=None,
                         metavar=("W", "H"), help="override capture pixel size for the 2D wrist gate")
+    add_roll_filter_arguments(parser)
     parser.add_argument("--out", type=Path, default=None, help="write JSON summary here")
     args = parser.parse_args()
     if not 0. <= args.drop_rate < 1.:
@@ -222,7 +226,8 @@ def main():
         parser.error("jitter-ms must be nonnegative")
     summary = run_bench(args.session, image_scale=args.image_scale, speed=args.speed,
                         jitter_ms=args.jitter_ms, drop_rate=args.drop_rate,
-                        max_frames=args.max_frames, seed=args.seed)
+                        max_frames=args.max_frames, seed=args.seed,
+                        engine_kwargs=roll_filter_kwargs_from_args(args))
     text = json.dumps(summary, indent=2, allow_nan=False)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)

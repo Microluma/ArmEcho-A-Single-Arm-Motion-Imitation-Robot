@@ -29,6 +29,8 @@ from analyze_validation_session import find_hints, image_scale, read_session
 from arm5dof.poe import forward_kinematics
 from human_arm import measure_forearm_roll
 from pose_gate import CONFIDENCE, track_signals
+from roll_filter import (RollFilter, add_roll_filter_arguments, filter_series,
+                         roll_filter_kwargs_from_args)
 
 PROJECT = Path(__file__).resolve().parents[1]
 WORKSPACE = PROJECT.parent / "Phase8_Workspace_Analysis"
@@ -145,17 +147,13 @@ def roll_targets(hints, window, confidence=CONFIDENCE):
     return {"neutral_deg": neutral, "phi_deg": phi, "delta_deg": delta, "valid_frames": int(finite.sum())}
 
 
-def filter_roll(target, t, cutoff_hz=ROLL_CUTOFF_HZ):
-    """Causal first-order low-pass over wrapped deltas; NaN stretches hold the last value."""
-    out = np.zeros(len(t))
-    value = 0.
-    for i in range(len(t)):
-        if np.isfinite(target[i]):
-            dt = min(t[i] - t[i - 1], 1. / 30.) if i else 0.
-            alpha = 1. if dt <= 0 else 1. - np.exp(-2. * np.pi * cutoff_hz * dt)
-            value += alpha * float(wrap_deg(target[i] - value))
-        out[i] = value
-    return out
+def filter_roll(target, t, cutoff_hz=ROLL_CUTOFF_HZ, mode="fixed", **filter_params):
+    """Causal roll filter over wrapped deltas; NaN stretches hold the last value.
+
+    ``mode="fixed"`` is the original 3 Hz first-order low-pass; ``mode="one_euro"``
+    enables the velocity-adaptive RT-05 filter (see ``roll_filter.py``).
+    """
+    return filter_series(target, t, mode=mode, cutoff_hz=cutoff_hz, **filter_params)
 
 
 def component_similarity(error_deg):
@@ -181,7 +179,8 @@ def similarity_summary(upper_error, forearm_error, elbow_error, roll_error):
 
 
 def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_PRIOR_WEIGHT,
-          limits="geometric", hold_j5=False, audit=True):
+          limits="geometric", hold_j5=False, audit=True, roll_filter="fixed",
+          roll_filter_params=None):
     """Compute the posture-follow trajectory (J1-J5) and its metrics."""
     from align_recorded_posture import ShapeModel
     from collision_filter import live_collisions
@@ -227,13 +226,15 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
     q0, calibration_error, calibration_margin = calibrate(shape, neutral, lower, upper, seeds)
     q0[4] = np.deg2rad(J5_REFERENCE_DEG)
 
-    # Forearm roll targets for J5: human deltas at tracking frames, 3 Hz causal low-pass.
+    # Forearm roll targets for J5: human deltas at tracking frames, causal roll filter.
     roll = roll_targets(hints, window)
     roll_available = bool(np.isfinite(roll["neutral_deg"])) and not hold_j5
     sign = j5_sign(shape, model, q0)
+    filter_kwargs = {"cutoff_hz": ROLL_CUTOFF_HZ, **dict(roll_filter_params or {})}
+    roll_filter_description = RollFilter(roll_filter, **filter_kwargs).describe()
     if roll_available:
         roll_target = np.where(ok, roll["delta_deg"], np.nan)
-        roll_filtered = filter_roll(roll_target, t)
+        roll_filtered = filter_roll(roll_target, t, mode=roll_filter, **filter_kwargs)
         desired_j5 = np.deg2rad(J5_REFERENCE_DEG + sign * roll_filtered)
     else:
         roll_target = np.full(count, np.nan)
@@ -350,7 +351,8 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
             "mode": "forearm_roll" if roll_available else "held",
             "reference_deg": J5_REFERENCE_DEG,
             "sign": sign,
-            "cutoff_hz": ROLL_CUTOFF_HZ,
+            "cutoff_hz": ROLL_CUTOFF_HZ if roll_filter == "fixed" else None,
+            **({"filter": roll_filter_description} if roll_filter != "fixed" else {}),
             "updated_frames": int(j5_updated),
             "step_limited_frames": int(j5_step_active.sum()),
             "range_deg": [float(np.rad2deg(poses[:, 4].min())), float(np.rad2deg(poses[:, 4].max()))],
@@ -372,12 +374,14 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
 
 
 def run(session, out, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_PRIOR_WEIGHT,
-        limits="geometric", hold_j5=False, audit=True):
+        limits="geometric", hold_j5=False, audit=True, roll_filter="fixed",
+        roll_filter_params=None):
     session = Path(session).resolve()
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     arrays, report = solve(session, rate_limit_deg_s=rate_limit_deg_s, prior_weight=prior_weight,
-                           limits=limits, hold_j5=hold_j5, audit=audit)
+                           limits=limits, hold_j5=hold_j5, audit=audit, roll_filter=roll_filter,
+                           roll_filter_params=roll_filter_params)
     (out / "preview_summary.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     np.savez_compressed(out / "local_tcp_preview.npz", **arrays)
     return report
@@ -395,10 +399,11 @@ def main():
                         help="keep J5 at the reference angle instead of following the forearm roll")
     parser.add_argument("--no-audit", action="store_true",
                         help="skip the MoveIt state-validity audit (development only)")
+    add_roll_filter_arguments(parser)
     args = parser.parse_args()
     report = run(args.session, args.out or args.session, rate_limit_deg_s=args.rate_limit_deg_s,
                  prior_weight=args.prior_weight, limits=args.limits, hold_j5=args.hold_j5,
-                 audit=not args.no_audit)
+                 audit=not args.no_audit, **roll_filter_kwargs_from_args(args))
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 

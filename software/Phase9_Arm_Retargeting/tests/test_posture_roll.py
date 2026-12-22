@@ -21,6 +21,8 @@ sys.path.insert(0, str(PHASE9.parent))
 
 from human_arm import measure_forearm_roll  # noqa: E402
 from posture_follow_preview import filter_roll, wrap_deg  # noqa: E402
+from roll_filter import (ONE_EURO_DEFAULTS, RollFilter, add_roll_filter_arguments,  # noqa: E402
+                         filter_series, roll_filter_kwargs_from_args)
 
 
 def _point(xyz, visibility=.99):
@@ -93,6 +95,62 @@ def test_filter_roll_lowpasses_and_holds_gaps():
     assert out[5] > out[2]
     assert np.all(np.diff(out[1:]) >= 0.)
     assert out[-1] <= 30.
+
+
+def test_filter_roll_one_euro_lowpasses_holds_gaps_and_responds_faster():
+    t = np.arange(8) / 30.
+    target = np.array([0., 0., 30., np.nan, np.nan, 30., 30., 30.])
+    fixed = filter_roll(target, t, cutoff_hz=3.)
+    adaptive = filter_roll(target, t, mode="one_euro", **ONE_EURO_DEFAULTS)
+    assert adaptive[1] == 0.
+    assert adaptive[3] == adaptive[4] == pytest.approx(adaptive[2])
+    assert np.all(np.diff(adaptive[1:]) >= 0.)
+    assert 0. < adaptive[2] < 30.
+    # Velocity adaptation opens the cutoff on the 30 deg step, so it leads the 3 Hz filter.
+    assert adaptive[2] > fixed[2]
+    assert adaptive[-1] >= fixed[-1]
+    assert adaptive[-1] == pytest.approx(30., abs=0.5)
+
+
+def test_roll_filter_validates_mode_and_parameters():
+    with pytest.raises(ValueError):
+        RollFilter("unknown")
+    with pytest.raises(ValueError):
+        RollFilter("fixed", cutoff_hz=0.)
+    with pytest.raises(ValueError):
+        RollFilter("one_euro", min_cutoff_hz=0.)
+    with pytest.raises(ValueError):
+        RollFilter("one_euro", beta=-0.1)
+    with pytest.raises(ValueError):
+        RollFilter("one_euro", d_cutoff_hz=0.)
+    with pytest.raises(ValueError):
+        RollFilter("one_euro", min_cutoff_hz=8., max_cutoff_hz=4.)
+    assert RollFilter("fixed", cutoff_hz=3.).describe() == {"mode": "fixed", "cutoff_hz": 3.}
+    assert RollFilter("one_euro").describe()["mode"] == "one_euro"
+
+
+def test_filter_series_matches_stateful_steps():
+    t = np.arange(10) / 30.
+    target = np.array([0., 5., -8., np.nan, 12., 20., 18., 0., -30., -25.])
+    series = filter_series(target, t, mode="one_euro", **ONE_EURO_DEFAULTS)
+    filt = RollFilter("one_euro", **ONE_EURO_DEFAULTS)
+    stepwise = np.array([filt.step(target[i], 0. if i == 0 else t[i] - t[i - 1])
+                         for i in range(len(t))])
+    assert np.allclose(series, stepwise, atol=1e-12, rtol=0)
+
+
+def test_cli_roll_filter_arguments_build_engine_kwargs():
+    import argparse
+    parser = argparse.ArgumentParser()
+    add_roll_filter_arguments(parser)
+    default = parser.parse_args([])
+    assert roll_filter_kwargs_from_args(default)["roll_filter"] == "fixed"
+    chosen = parser.parse_args(["--roll-filter", "one_euro", "--roll-beta", "0.2",
+                                "--roll-min-cutoff-hz", "2.0", "--roll-max-cutoff-hz", "0"])
+    kwargs = roll_filter_kwargs_from_args(chosen)
+    assert kwargs["roll_filter"] == "one_euro"
+    assert kwargs["roll_filter_params"] == {"min_cutoff_hz": 2.0, "beta": 0.2,
+                                            "d_cutoff_hz": 1.0, "max_cutoff_hz": None}
 
 
 if __name__ == "__main__":

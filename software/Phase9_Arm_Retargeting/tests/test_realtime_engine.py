@@ -25,6 +25,7 @@ sys.path.insert(0, str(PHASE9.parent / "Phase8_Workspace_Analysis/scripts"))
 from human_arm import read_frames  # noqa: E402
 from pose_gate import GateTracker, has_hand_hints, track_signals  # noqa: E402
 from realtime_engine import PostureEngine, run_session  # noqa: E402
+from roll_filter import ONE_EURO_DEFAULTS, filter_series  # noqa: E402
 
 SESSION = PHASE9 / "assets/local_validation_01_gate"
 # The archived capture is 1280x720; image_xy values are normalized, so the 2D
@@ -64,10 +65,68 @@ def test_engine_matches_archived_session_frame_by_frame():
     assert engine.calibration["direction_residual"] < 3e-3
     assert engine.calibration["roll_neutral_deg"] == pytest.approx(-93.077, abs=0.01)
     assert engine.calibration["j5_sign"] == 1.0
+    assert engine.roll_filter.describe() == {"mode": "fixed", "cutoff_hz": 3.0}
 
     q = np.stack([result["q_rad"] for result in results[first:]])
     error = np.max(np.abs(q - q_ref[first:]))
     assert error <= 1e-9, f"max joint difference {np.rad2deg(error):.3e} deg"
+
+
+def _engine_roll_summary(results):
+    status = np.array([result["status"] for result in results])
+    q5 = np.array([np.nan if result["q_rad"] is None else np.rad2deg(result["q_rad"][4])
+                   for result in results])
+    delta = np.array([np.nan if result["roll_delta_deg"] is None else result["roll_delta_deg"]
+                      for result in results])
+    mask = (status == "tracking") & np.isfinite(q5) & np.isfinite(delta)
+    error = np.abs((q5[mask] - delta[mask] + 180.) % 360. - 180.)
+    return {"median": float(np.median(error)), "p95": float(np.percentile(error, 95)),
+            "max": float(error.max()), "q5": q5, "delta": delta, "status": status}
+
+
+def test_engine_one_euro_switch_improves_roll_and_matches_batch_filter():
+    frames = _session_frames()
+    base_engine, base_results = run_session(SESSION, image_scale=ARCHIVED_IMAGE_SCALE,
+                                            frames=frames, hints=frames)
+    engine, results = run_session(
+        SESSION, image_scale=ARCHIVED_IMAGE_SCALE, frames=frames, hints=frames,
+        engine=PostureEngine(image_scale=ARCHIVED_IMAGE_SCALE, roll_filter="one_euro"))
+    assert engine.roll_filter.describe() == {"mode": "one_euro", **ONE_EURO_DEFAULTS}
+    base = _engine_roll_summary(base_results)
+    adaptive = _engine_roll_summary(results)
+    assert list(adaptive["status"]) == list(base["status"])
+    # The switch must change the J5 channel while leaving J1-J4 untouched.
+    q_base = np.stack([np.full(5, np.nan) if r["q_rad"] is None else r["q_rad"] for r in base_results])
+    q_adapt = np.stack([np.full(5, np.nan) if r["q_rad"] is None else r["q_rad"] for r in results])
+    assert np.allclose(q_base[:, :4], q_adapt[:, :4], equal_nan=True, atol=1e-12, rtol=0)
+    assert not np.allclose(q_base[:, 4], q_adapt[:, 4], equal_nan=True)
+    assert adaptive["median"] < base["median"]
+    assert adaptive["p95"] < base["p95"]
+    assert adaptive["max"] <= base["max"] + 1e-6
+    # Online filtered values reproduce the batch filter used by posture_follow_preview.
+    times = np.array([result["time_s"] for result in results])
+    target = np.array([np.nan if result["roll_delta_deg"] is None else result["roll_delta_deg"]
+                       for result in results])
+    reference = filter_series(target, times, mode="one_euro", **ONE_EURO_DEFAULTS)
+    online = np.array([np.nan if result["roll_filtered_deg"] is None
+                       else result["roll_filtered_deg"] for result in results])
+    available = np.isfinite(online)
+    assert available.sum() > 0
+    assert np.allclose(online[available], reference[available], atol=1e-9, rtol=0)
+    # Missing hand observations hold the filtered value (no extrapolation through gaps).
+    held = 0
+    for i in range(1, len(results)):
+        if results[i]["status"] == "tracking" and results[i]["roll_delta_deg"] is None:
+            assert results[i]["roll_filtered_deg"] == pytest.approx(
+                results[i - 1]["roll_filtered_deg"], abs=1e-12)
+            held += 1
+    assert held > 0
+    # J5 stays inside the 400 deg/s step window on consecutive tracking frames.
+    tracking = adaptive["status"] == "tracking"
+    dt = np.diff(times)
+    dq5 = np.abs(np.diff(adaptive["q5"]))
+    pairs = tracking[:-1] & tracking[1:]
+    assert np.all(dq5[pairs] <= 400. * dt[pairs] + 1e-6)
 
 
 def test_engine_holds_until_calibration_frames_are_available():

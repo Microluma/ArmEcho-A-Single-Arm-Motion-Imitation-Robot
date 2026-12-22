@@ -6,7 +6,8 @@ Stateful form of the default `posture_follow_preview.solve` mapping:
                 tracking frame, directions + forearm-roll neutral)
              -> J1-J4 direction least-squares fit with prior + 400 deg/s step
                 window + joint limits
-             -> J5 forearm-roll 3 Hz causal low-pass + step window
+             -> J5 forearm-roll filter (default 3 Hz causal low-pass; optional
+                One-Euro adaptive mode, RT-05) + step window
              -> joint vector q (rad)
 
 No ROS dependency: one `step()` call per frame, frame records use the same
@@ -46,6 +47,7 @@ from pose_gate import CONFIDENCE, NEUTRAL_FRAMES, GateTracker  # noqa: E402
 from posture_follow_preview import (DEFAULT_PRIOR_WEIGHT, DEFAULT_RATE_DEG_S,  # noqa: E402
                                     GEOMETRIC_LIMITS_DEG, J5_REFERENCE_DEG, ROLL_CUTOFF_HZ,
                                     calibrate, fit_directions, j5_sign, settings, wrap_deg)
+from roll_filter import RollFilter  # noqa: E402
 from workspace_core import audited_model  # noqa: E402
 
 URDF = SOFTWARE / "ros2_ws/src/arm5dof_description/urdf/arm_5dof.urdf"
@@ -104,7 +106,8 @@ class PostureEngine:
     def __init__(self, *, model=None, tcp=None, shape=None, display=None, limits_deg=None,
                  preview_cfg=None, rate_limit_deg_s=DEFAULT_RATE_DEG_S,
                  prior_weight=DEFAULT_PRIOR_WEIGHT, hold_j5=False, wrist_gate=True,
-                 side="right", confidence=CONFIDENCE, image_scale=None, seed=9, timing=None):
+                 side="right", confidence=CONFIDENCE, image_scale=None, seed=9, timing=None,
+                 roll_filter="fixed", roll_filter_params=None):
         upright = None
         if preview_cfg is None or display is None:
             preview_cfg, upright = settings()
@@ -129,6 +132,8 @@ class PostureEngine:
         self.timing = timing
         self.gate = GateTracker(side=side, confidence=confidence, neutral_frames=NEUTRAL_FRAMES,
                                 wrist_gate=wrist_gate)
+        filter_kwargs = {"cutoff_hz": ROLL_CUTOFF_HZ, **dict(roll_filter_params or {})}
+        self.roll_filter = RollFilter(roll_filter, **filter_kwargs)
 
         self.calibrated = False
         self.q = None
@@ -141,7 +146,6 @@ class PostureEngine:
         self._phi_seen = []        # finite roll samples seen before calibration
         self._roll_neutral = np.nan
         self._roll_available = False
-        self._roll_value = 0.0
         self._roll_delta = None
         self._sign = 1.0
 
@@ -219,9 +223,7 @@ class PostureEngine:
         if self._roll_available and ok and np.isfinite(phi):
             filter_started = perf_counter()
             delta = float(wrap_deg(phi - self._roll_neutral))
-            dt_filter = 0. if dt is None else min(dt, 1. / 30.)
-            alpha = 1. if dt_filter <= 0 else 1. - np.exp(-2. * np.pi * ROLL_CUTOFF_HZ * dt_filter)
-            self._roll_value += alpha * float(wrap_deg(delta - self._roll_value))
+            self.roll_filter.step(delta, dt)
             filter_ms = (perf_counter() - filter_started) * 1000.
         self._roll_delta = delta
 
@@ -242,7 +244,7 @@ class PostureEngine:
                     self.solver_failed_frames.append(index)
                     solver_failed = True
                 if self._roll_available:
-                    desired = np.deg2rad(J5_REFERENCE_DEG + self._sign * self._roll_value)
+                    desired = np.deg2rad(J5_REFERENCE_DEG + self._sign * self.roll_filter.value)
                 else:
                     desired = np.deg2rad(J5_REFERENCE_DEG)
                 j5 = float(np.clip(desired, max(self.lower[4], self.q[4] - step_rad),
@@ -268,7 +270,7 @@ class PostureEngine:
             "target": None if target is None else target.copy(),
             "roll_deg": None if not np.isfinite(phi) else phi,
             "roll_delta_deg": delta,
-            "roll_filtered_deg": float(self._roll_value) if self._roll_available else None,
+            "roll_filtered_deg": float(self.roll_filter.value) if self._roll_available else None,
             "solver_failed": solver_failed, "step_limited": step_limited,
         }
 
