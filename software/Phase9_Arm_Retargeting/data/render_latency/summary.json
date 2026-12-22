@@ -1,0 +1,79 @@
+{
+  "display": ":1",
+  "toggles": 10,
+  "settle_s": 0.6,
+  "interval_s": 0.7,
+  "note": "latency = capture completion - publish/write time; bounded by capture interval",
+  "rviz": {
+    "window": {
+      "id": "0x5800106",
+      "title": "/home/rog/newworkspace/armecho-latency-comp/software/Phase9_Arm_Retargeting/config/render_bench.rviz - RViz",
+      "class": "\"rviz2\" \"rviz2\"",
+      "width": 640,
+      "height": 546,
+      "x": 214,
+      "y": 188
+    },
+    "capture_interval_ms": {
+      "median": 16.705915000784444,
+      "p95": 17.43192300091323
+    },
+    "latency_ms": {
+      "n": 10,
+      "median": 71.28462200034846,
+      "p95": 77.97809830026381,
+      "max": 78.02772700051719
+    },
+    "toggles_requested": 10,
+    "opengl": "4.6 (GLSL 4.6)"
+  },
+  "lightweight_tk": {
+    "window": {
+      "id": "0x5800014",
+      "title": "ArmEcho Lightweight Preview",
+      "class": "\"tk\" \"Tk\"",
+      "width": 480,
+      "height": 320,
+      "x": 164,
+      "y": 194
+    },
+    "capture_interval_ms": {
+      "median": 16.69709099951433,
+      "p95": 17.49305940047634
+    },
+    "latency_ms": {
+      "n": 10,
+      "median": 41.83869149983366,
+      "p95": 56.55787764962952,
+      "max": 57.288273999802186
+    },
+    "toggles_requested": 10,
+    "internal_stats": {
+      "received": 11,
+      "drawn": 11,
+      "dropped": 0,
+      "draw_ms": {
+        "n": 11,
+        "median": 0.621612000031746,
+        "p95": 1.1760054994738312,
+        "max": 1.5373349997389596
+      },
+      "receive_to_paint_ms": {
+        "n": 11,
+        "median": 2.449244000672479,
+        "p95": 3.8990265002212254,
+        "max": 4.420422999828588
+      },
+      "send_to_paint_ms": {
+        "n": 11,
+        "median": 2.6204530004179105,
+        "p95": 4.073339000569831,
+        "max": 4.614535000655451
+      }
+    }
+  },
+  "comparison": {
+    "median_difference_ms": 29.445930500514805,
+    "rviz_slower_factor": 1.7037966400223552
+  }
+}

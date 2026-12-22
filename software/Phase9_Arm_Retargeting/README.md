@@ -13,7 +13,7 @@
 
 2026-12-21 已按本流程用本机录像从原始视频完整复跑一次（提取 → 分析 → MoveIt 校验 → RViz 回放录制）：当时的位置跟随产物归档在 `assets/local_validation_01_gate/position_follow/`；同一会话按默认映射（姿态模仿 J1–J5）重跑的产物在 `assets/local_validation_01_gate/` 根目录，说明见其中的 `report.md`，回放视频 `rviz_local_validation.mp4`。
 
-回归测试（共 60 项：门限/尺寸对照 6、前臂滚转/滤波 9、One-Euro 滤波 5、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4、关节动力学 6、延迟补偿 5、健壮性回归 4；本地素材齐全时 59 passed, 1 skipped，公开仓库/CI 干净检出无忽略素材时 58 passed, 2 skipped）：
+回归测试（共 65 项：门限/尺寸对照 6、前臂滚转/滤波 9、One-Euro 滤波 5、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4、关节动力学 6、延迟补偿 5、健壮性回归 4、渲染延迟 5；本地素材齐全时 64 passed, 1 skipped，公开仓库/CI 干净检出无忽略素材时 63 passed, 2 skipped）：
 
 ```bash
 cd software
@@ -125,6 +125,10 @@ ros2 bag record -s mcap -o /tmp/phase9_capture \
 ## 真人绕臂腕点滤波
 
 对同一批腕点做 3 Hz 因果低通，分原速、半速以及受控遮挡恢复对照原始目标跳变、延迟、跟随误差与自碰撞。[滤波报告与 RViz 并排回放](wrist_filter_report.md)
+
+## 轻量可视化与渲染延迟解耦（RT-10）
+
+`lightweight_preview.py` 是独立的 Tkinter 预览进程（480×320，五个关节角柱状图 + 数值），默认从 stdin 读 JSON 行，也可 `--ros` 订阅 `/phase9/realtime/joint_states`；只保留最新消息不排队，`--stats-json` 输出收到→绘制耗时。`bench_render_latency.py`（配 `config/render_bench.rviz`）用 ffmpeg x11grab 60 fps 抓屏，在同一桌面分别测 RViz 与轻量预览的发布→可见延迟：10 次切换下 RViz 中位/P95 为 71.3/78.0 ms，轻量 Tk 预览外部可见 41.8/56.6 ms（内部接收→绘制 2.45/3.90 ms），RViz 多出约 30 ms（1.70×）；抓屏间隔 16.7 ms，读数偏保守上限。结论：现有 RViz 流程与配置未动，保留做完整三维验证；低延迟观测可选 Tk 预览；`realtime_node.py` 的延迟口径不含任何渲染，渲染在独立进程与独立基准里测量。完整说明见 [data/render_latency/README.md](data/render_latency/README.md)。
 
 ## 健壮性素材与最坏情况回归（RT-09）
 
