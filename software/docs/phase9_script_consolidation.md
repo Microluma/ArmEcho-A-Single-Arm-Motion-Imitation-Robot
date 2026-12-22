@@ -59,13 +59,13 @@
 - `simulate_joint_limits.py`：与 `data/joint_dynamics/summary.json` 一致；
 - `validate_online_safety.py`：确定性字段与 `data/safety/validation.json` 一致（`checker.proxy_path` 为绝对路径，耗时字段随运行变化；本机单帧检查 P95 0.38 ms，< 1 ms）。
 
-pytest（系统 Python；`Phase9_Arm_Retargeting/tests` 新增 `test_phase9_lib.py` 8 项，变基到含 RT-09 的 main 后 Phase 9 共 68 项）：
+pytest（系统 Python；`Phase9_Arm_Retargeting/tests` 新增 `test_phase9_lib.py` 8 项，合并 RT-06 关节动力学限后 Phase 9 共 71 项，其中关节动力学 9 项）：
 
 | 条件 | 核心 `tests/` | Phase 9 `tests/` | 合并结果 |
 |---|---|---|---|
-| 已 `source /opt/ros/jazzy/setup.bash` + 本地忽略素材齐全 | 33 passed | 68 passed | 101 passed |
-| 已 source + 干净检出（无 `local_validation_01`） | 33 passed | 67 passed, 1 skipped | 100 passed, 1 skipped |
-| 未 source + 本地素材齐全 | 27 passed, 1 skipped | 67 passed, 1 skipped | 94 passed, 2 skipped |
-| 未 source + 干净检出 | 27 passed, 1 skipped | 66 passed, 2 skipped | 93 passed, 3 skipped |
+| 已 `source /opt/ros/jazzy/setup.bash` + 本地忽略素材齐全 | 33 passed | 71 passed | 104 passed |
+| 已 source + 干净检出（无 `local_validation_01`） | 33 passed | 70 passed, 1 skipped | 103 passed, 1 skipped |
+| 未 source + 本地素材齐全 | 27 passed, 1 skipped | 70 passed, 1 skipped | 97 passed, 2 skipped |
+| 未 source + 干净检出 | 27 passed, 1 skipped | 69 passed, 2 skipped | 96 passed, 3 skipped |
 
 skip 原因：`tests/test_urdf.py` 缺 `urdf_parser_py`、`test_benchmark_pipeline.py` 缺 `rclpy`、`test_pose_gate.py` 缺本机 `assets/local_validation_01` 忽略素材，均与重构前基线一致。

@@ -13,7 +13,7 @@
 
 2026-12-21 已按本流程用本机录像从原始视频完整复跑一次（提取 → 分析 → MoveIt 校验 → RViz 回放录制）：当时的位置跟随产物归档在 `assets/local_validation_01_gate/position_follow/`；同一会话按默认映射（姿态模仿 J1–J5）重跑的产物在 `assets/local_validation_01_gate/` 根目录，说明见其中的 `report.md`，回放视频 `rviz_local_validation.mp4`。
 
-回归测试（共 68 项，2026-12-22 RT-11 收拢后：公共库 8、门限对照 6、前臂滚转/滤波 14、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4、关节动力学 6、延迟补偿 5、健壮性回归 4）。本机 `source /opt/ros/jazzy/setup.bash` 且本地忽略素材齐全时 68 passed；不 source 时 `rclpy` 缺席，流程基准计时用例自动跳过，为 67 passed, 1 skipped；干净检出无 `local_validation_01` 忽略素材时再跳过 1 项门限对照（已 source 67 passed, 1 skipped；未 source 66 passed, 2 skipped）。核心与 Phase 9 两套合并结果见 `docs/phase9_script_consolidation.md` 第 5 节：
+回归测试（共 71 项，2026-12-22 RT-06 合并后：公共库 8、门限对照 6、前臂滚转/滤波 14、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4、关节动力学 9、延迟补偿 5、健壮性回归 4）。本机 `source /opt/ros/jazzy/setup.bash` 且本地忽略素材齐全时 71 passed；不 source 时 `rclpy` 缺席，流程基准计时用例自动跳过，为 70 passed, 1 skipped；干净检出无 `local_validation_01` 忽略素材时再跳过 1 项门限对照（已 source 70 passed, 1 skipped；未 source 69 passed, 2 skipped）。核心与 Phase 9 两套合并结果见 `docs/phase9_script_consolidation.md` 第 5 节：
 
 ```bash
 cd software

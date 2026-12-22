@@ -95,7 +95,7 @@ flowchart LR
 
 - 关节限位与安全余量统一由 `software/config/limits.yaml` 读取（`geometric` / `simulation` 档）；关节速度/加速度限由 `software/config/joint_dynamics.yaml` 与 `arm5dof.dynamics` 提供（RT-06，假设值待实测）。
 - 进度：RT-01…RT-07 已完成（详见 `docs/phase9_realtime_optimization_backlog.md` 进度记录），RT-11 完成脚本收拢与文档同步；RT-08（感知输入延迟-精度选型）、RT-09（最坏情况素材回归）、RT-10（轻量可视化与渲染延迟）待做。
-- 回归测试：`cd software && source /opt/ros/jazzy/setup.bash && /usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests`（Phase 9 共 68 项；不 source 时缺 `rclpy` 的流程基准计时用例自动跳过；核心 `tests/` 33 项）。脚本重构与迁移表见 `docs/phase9_script_consolidation.md`。
+- 回归测试：`cd software && source /opt/ros/jazzy/setup.bash && /usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests`（Phase 9 共 71 项；不 source 时缺 `rclpy` 的流程基准计时用例自动跳过；核心 `tests/` 33 项）。脚本重构与迁移表见 `docs/phase9_script_consolidation.md`。
 
 ## 项目参考
 

@@ -334,7 +334,7 @@ source /opt/ros/jazzy/setup.bash
 - 测试依赖在 `pyproject.toml` 的 `test` extra：`pytest>=7`、`scipy>=1.10`、`urdf_parser_py`。安装：`pip install -e ".[test]"`。
 - `tests/test_urdf.py` 在模块级执行 `pytest.importorskip("urdf_parser_py")`：**缺该包时整个文件计为 1 个 skip**，不会报错。因此未安装 `urdf_parser_py` 时结果应为 `27 passed, 1 skipped`；加载 ROS 2 Jazzy（`urdf_parser_py` 随 `PYTHONPATH` 可用）或 `pip install -e ".[test]"` 安装齐全后为 `33 passed`。
 - 2026-12-22 本机（系统 Python，缺 `urdf_parser_py`）复核：`27 passed, 1 skipped`；在已 `source /opt/ros/jazzy/setup.bash` 的终端里，`urdf_parser_py` 会随 ROS 进入 `PYTHONPATH`，此时为 `33 passed`。
-- Phase 9 的回归测试单列，不计入上面的 33 项：`/usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests`，共 68 项（公共库 8 + 门限对照 6 + 前臂滚转/滤波 14 + 限位配置 2 + 门限敏感度 2 + 流程基准 3 + 在线安全 5 + 实时引擎 4 + 实时节点 5 + 节拍回放 4 + 关节动力学 6 + 延迟补偿 5 + 健壮性回归 4）。已 `source /opt/ros/jazzy/setup.bash` 且本地忽略素材齐全时 68 passed；不 source 时缺 `rclpy`，为 67 passed, 1 skipped；干净检出无 `local_validation_01` 忽略素材时再跳过 1 项门限对照（已 source 为 67 passed, 1 skipped；未 source 为 66 passed, 2 skipped）。两套合并的本机实测：已 source + 素材齐全 101 passed（33 + 68）；未 source + 素材齐全 94 passed, 2 skipped。详见 `docs/phase9_script_consolidation.md` 第 5 节。
+- Phase 9 的回归测试单列，不计入上面的 33 项：`/usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests`，共 71 项（公共库 8 + 门限对照 6 + 前臂滚转/滤波 14 + 限位配置 2 + 门限敏感度 2 + 流程基准 3 + 在线安全 5 + 实时引擎 4 + 实时节点 5 + 节拍回放 4 + 关节动力学 9 + 延迟补偿 5 + 健壮性回归 4）。已 `source /opt/ros/jazzy/setup.bash` 且本地忽略素材齐全时 71 passed；不 source 时缺 `rclpy`，为 70 passed, 1 skipped；干净检出无 `local_validation_01` 忽略素材时再跳过 1 项门限对照（已 source 为 70 passed, 1 skipped；未 source 为 69 passed, 2 skipped）。两套合并的本机实测：已 source + 素材齐全 104 passed（33 + 71）；未 source + 素材齐全 97 passed, 2 skipped。详见 `docs/phase9_script_consolidation.md` 第 5 节。
 
 测试覆盖：
 
