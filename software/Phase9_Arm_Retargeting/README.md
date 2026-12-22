@@ -1,0 +1,167 @@
+# Phase 9.1 人体手臂感知与虚拟位移预览
+
+使用 MediaPipe Pose Landmarker 从普通 RGB 文件提取双肩、双髋、肩肘腕。根据四个躯干点建立右、前、上的正交坐标系，计算左右手臂相对肩部的腕点位置、前臂轴和肘屈曲角。窗口的绿色点显示腕部相对中立姿势的三维位移。它使用独立的 `phase9_preview` 参考系，供人体运动学调试。ROS 发布内容为人体关键点、诊断和 RViz 标记。
+
+## 默认跟随路径（2026-12-21 起）
+
+默认路径已合并此前验证有效的两项门限，实现集中在 `scripts/pose_gate.py`，由 `analyze_validation_session.py`、`validate_local_position.py` 和 `solve_position_preview.py` 共用：
+
+- **躯干短时缓存**：髋点低于 0.60 而双肩仍有效时，最多沿用 0.30 s 内最后一次有效躯干坐标系；肩轴相对缓存转动超过 15° 或缓存到期即暂停。
+- **腕点独立判定**：右腕置信度 + 由对侧腕与指端（index / pinky / thumb）二维凸包构成的遮挡测试，容差为肩宽的 12%；恢复需连续两帧干净。缺少 `image_xy` 或手部关键点时该项自动退回纯置信度判定（等同原路径）。
+
+参数与 `assets/local_validation_01/hip_recovery/` 的对照实验一致。用归档录像复核（位置模式）：`analyze_validation_session.py` → `validate_local_position.py --mapping position` 与 `hip_recovery/` 结果逐项相同（1,124 有效帧、TCP 误差 P95 15.34 mm、12,941 个加密状态 0 碰撞、204 帧使用躯干缓存）。无门限的原版基线仍在会话根目录；复现旧输出时给 `analyze_validation_session.py` 加 `--legacy`。
+
+2026-12-21 已按本流程用本机录像从原始视频完整复跑一次（提取 → 分析 → MoveIt 校验 → RViz 回放录制）：当时的位置跟随产物归档在 `assets/local_validation_01_gate/position_follow/`；同一会话按默认映射（姿态模仿 J1–J5）重跑的产物在 `assets/local_validation_01_gate/` 根目录，说明见其中的 `report.md`，回放视频 `rviz_local_validation.mp4`。
+
+回归测试（14 项：5 项门限对照 + 9 项前臂滚转 / 滤波，含对本机会话与公开录像的逐帧对照）：
+
+```bash
+cd software
+/usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests
+```
+
+## 默认映射：姿态模仿 J1–J5（2026-12-21 起）
+
+`validate_local_position.py <session>` 默认使用姿态模仿（`--mapping posture`；旧的位置跟随改为 `--mapping position`）：
+
+- **J1–J4**：把机器人上臂（肩→J3）/ 前臂（J3→J5）单位方向拟合到人体肩→肘、肘→腕方向（躯干系 `right/forward/up` → display 轴），残差加 `0.002·‖q−q_prev‖²` 先验；步长窗 400°/s；起始姿态由前 12 个有效帧的中立方向拟合（本机录像 `q0=[-14.25,-33.83,-107.67,6.73,0]°`，残差 3.4e-9）。
+- **J5**：`human_arm.measure_forearm_roll` 用右手 `index−pinky` 在垂直前臂平面内的投影、以肘弯平面法向 `u×f` 为零位测滚转；前 12 帧圆中位定中立（本机 −93.08°）；3 Hz 因果低通 + 400°/s 步长窗；`s5` 由 FK 数值求导得到（+1）。手部点缺失、肘屈曲 <20° 或 `--hold-j5` 时 J5 保持。
+- **限位**：几何预扫边界减 3°：J1 ±177°、J2 −53.31…159°、J3 ±177°、J4 −130.44…73.81°、J5 ±177°（simulation 配置下 72.6% 的帧会被卡住）。
+- **校验**：`densify`（≤10 ms、≤0.1°）+ MoveIt `/check_state_validity`。
+
+本机录像（`assets/local_validation_01_gate/`，1,124 有效帧 / 883 滚转帧）结果：上臂 / 前臂方向误差中位 1e-5°，肘屈曲相关 0.9998（平均差 0.016°），前臂滚转误差中位 0.98° / P95 6.35°；相似度（每帧 `clip(1−|误差|/90°,0,1)` 平均；`S_arm` 三项、`S_full` 四项）**S_arm 99.985%、S_full 99.48%**（位置跟随 69.2% / 73.6%，4 关节原型 99.985% / 97.5%）；33,892 个加密状态 0 碰撞；J5 范围 −29.85…37.52°。RViz 回放标题 / 图例 / 字幕切换为 `posture follow (J1-J5)`（`preview_summary.json` 的 `"mapping":"posture_follow"`、`j5.mode="forearm_roll"`）。
+
+完整记录：`assets/local_validation_01_gate/report.md`（默认 J1–J5）、`.../posture_follow/report.md`（4 关节原型）、`.../position_follow/report.md`（位置跟随基线）；对照数据 `assets/local_validation_01_gate/similarity_vs_position.json`。
+
+回放字幕实时显示 J5 角度（`… | posture follow J1-J5 | J5 ±xx.x deg`）；`position_preview.launch.py` 新增 `rviz_config:=` 参数，可传入 `config/position_preview_closeup.rviz` 录近景（`rviz_forearm_roll_closeup.mp4`；12–21 s 并排对照 `rviz_forearm_roll_compare.mp4`）。
+
+## 已验证
+
+| 输入 | 验证结果 |
+|---|---|
+| MediaPipe 官方测试图片 | Pose Landmarker Lite 检出肩、髋、肘、腕，并生成一个带置信度的 JSONL 帧 |
+| 6.87 s 公开上肢动作视频 | 207 帧。右臂 11 帧用于初始标定，167 帧显示虚拟点，29 帧由于低置信度隐藏虚拟点 |
+| 三方向合成动作 | 150 帧。独立校验右、前、上三个 120 mm 位移，包含整体转身和平移；跟踪帧误差小于 10⁻¹² m，30 个遮挡帧均隐藏位移 |
+| ROS 2 录制与 RViz 回放 | 三个话题共 621 条消息。逐帧核对原始关键点、诊断状态和 Marker 在遮挡时的删除行为 |
+
+视频推理运行在 CPU 上，Pose Landmarker 调用耗时的 P50 与 P95 分别约为 10.6 ms 和 17.2 ms。这组数据是模型推理耗时。实机摄像头采集、ROS 传输以及 RViz 刷新组成的端到端延迟还待实测。单目三维点用于相对位移诊断，合成数据上的检查只验证坐标计算。中立参考默认取首批连续的高置信度帧，录制自有样本时先保持手臂静止。当前置信度门限为 0.6。
+
+[RViz 截图](visualization/rviz_human_arm.png) · [RViz 回放视频](visualization/rviz_human_arm.mp4) · [验证结果](data/verification_summary.json) · [Phase 9 架构](../docs/phase9_arm_retargeting_architecture.md)
+
+## 回放已录制的数据
+
+在 `software` 目录，两个终端使用同一独立的 ROS 域。
+
+```bash
+source /opt/ros/jazzy/setup.bash
+export ROS_DOMAIN_ID=86 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+rviz2 -d Phase9_Arm_Retargeting/config/human_arm_preview.rviz
+```
+
+第二个终端加载相同环境与 ROS 域后回放或核对已保存的 bag。
+
+```bash
+ros2 bag play Phase9_Arm_Retargeting/data/upper_limb_preview_bag --loop
+/usr/bin/python3 Phase9_Arm_Retargeting/scripts/verify_preview.py
+```
+
+## 处理自己的录制素材
+
+MediaPipe 在独立的 Python 环境中运行。ROS 部分沿用 Ubuntu 上的系统 Python。两者通过有版本号的 JSONL 数据衔接。
+
+```bash
+phase9=Phase9_Arm_Retargeting
+/usr/bin/python3 -m venv "$phase9/.venv"
+"$phase9/.venv/bin/pip" install -r "$phase9/requirements-vision.txt"
+mkdir -p "$phase9/assets"
+curl --fail --location \
+  https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task \
+  -o "$phase9/assets/pose_landmarker_lite.task"
+"$phase9/.venv/bin/python" "$phase9/scripts/extract_pose.py" \
+  --model "$phase9/assets/pose_landmarker_lite.task" \
+  --include-image-xy --include-hand-hints \
+  --video /path/to/recording.mp4 --output /tmp/arm_landmarks.jsonl
+```
+
+提取器也支持 `--image` 和显式的 `--camera-index` 输入。带输出路径时保留已存在的文件，写入请指定新的文件名。摄像头输入目前借由顺序推理采集关键点；ROS 预览以录制文件为输入。
+
+已加载 ROS 2 且设置独立域时，打开上面的 RViz 配置。在另一个终端运行发布器。需要留存时，先启动 rosbag2 录制三个话题，再启动发布器。
+
+```bash
+ros2 bag record -s mcap -o /tmp/phase9_capture \
+  --topics /phase9/human_pose /phase9/diagnostics /phase9/markers
+```
+
+```bash
+/usr/bin/python3 Phase9_Arm_Retargeting/scripts/preview_recording.py /tmp/arm_landmarks.jsonl \
+  --side right --neutral-frames 12 --confidence 0.60
+```
+
+## 素材来源
+
+- 视频为 FitnessScape 的公开片段，采用 CC BY 3.0。这里保留提取后的关键点和 RViz 渲染，未把源视频加入工程。 [Wikimedia Commons 素材页](https://commons.wikimedia.org/wiki/File:Shoulder_press_-_exercise_demonstration_video.webm) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- 静态图片为 MediaPipe Pose Landmarker 基准测试用图。 [MediaPipe 基准代码](https://github.com/google-ai-edge/mediapipe/blob/master/mediapipe/tasks/python/benchmark/vision/pose_landmarker/pose_landmarker_benchmark.py)
+
+## Phase 9.2 录像位置跟随
+
+已将右腕位移接入现有五轴数字模型，完成只跟随 TCP 位置的离线检查，并在 RViz 同屏显示目标和实际 TCP。[结果、视频和复测命令](position_preview_report.md)
+
+## Phase 9.3 误差诊断
+
+对既有录像跟随轨迹做静态摆位、同一步长和遮挡恢复对照。[诊断报告与逐帧曲线](position_diagnostics_report.md)
+
+## Phase 9.4 遮挡恢复对照
+
+比较直接恢复与 100、200、300 ms 目标过渡，统一使用原始 TCP 目标评估误差。[对照报告、曲线与 RViz 回放](recovery_preview_report.md)
+
+## 连续大幅度动作
+
+用无掉帧的两圈合成腕点比较相同大幅度目标在 6 s 与 12 s 下的跟随性能。[对照报告和 RViz 回放](continuous_preview_report.md)
+
+## 真人连续绕臂
+
+用同一真人录像关键点分别完成原速、半速及受控腕点遮挡对照。[报告与 RViz 回放](real_arm_circle_report.md)
+
+## 真人绕臂腕点滤波
+
+对同一批腕点做 3 Hz 因果低通，分原速、半速以及受控遮挡恢复对照原始目标跳变、延迟、跟随误差与自碰撞。[滤波报告与 RViz 并排回放](wrist_filter_report.md)
+
+## 本机摄像头六组动作验证
+
+录制器按静止、左右、上下、前后、连续绕臂、短时遮挡提示采集，并保存视频无音频版和实际采集时间戳。使用独立的虚拟预览节点对经过 MoveIt 检查的关节序列做 RViz 回放。
+
+```bash
+phase9=Phase9_Arm_Retargeting
+take="$phase9/assets/local_validation_02"
+/usr/bin/python3 "$phase9/scripts/capture_validation_session.py" --output "$take"
+"$phase9/.venv/bin/python" "$phase9/scripts/extract_pose.py" \
+  --video "$take/original.avi" --capture-manifest "$take/capture.json" --include-image-xy --include-hand-hints \
+  --model "$phase9/assets/pose_landmarker_lite.task" --output "$take/pose_frames.jsonl"
+/usr/bin/python3 "$phase9/scripts/analyze_validation_session.py" "$take"
+```
+
+在隔离的 MoveIt 仿真环境中做离线验证，并在另一 ROS 域回放归档结果。`validate_local_position.py` 自 2026-12-21 起默认姿态模仿（J1–J5）；位置跟随需加 `--mapping position`（依赖上一步的 `wrist_xyz.csv`）。使用 [Phase 9.2 的仿真启动说明](position_preview_report.md#复测)。
+
+```bash
+PYTHONPATH="$PWD:$PWD/Phase8_Workspace_Analysis/scripts:$PYTHONPATH" \
+  /usr/bin/python3 "$phase9/scripts/validate_local_position.py" "$take"
+export ROS_DOMAIN_ID=88 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+ros2 launch "$PWD/$phase9/scripts/position_preview.launch.py" \
+  variant:=local-validation session_dir:="$PWD/$take"
+```
+
+### 短时髋点掉线与腕点遮挡对照
+
+以下为合并前的 A/B 对照记录（2026-12-21 起该门限已是默认路径，见上文“默认跟随路径”）。`compare_local_pose_gate.py` 与默认路径共用 `pose_gate.py` 的同一实现；本节的 `hip_recovery/` 目录保留为对照证据。同一录像的对照工具位于 `scripts/compare_local_pose_gate.py`。先在素材目录中创建 `hip_recovery` 子目录，用原视频与采集清单重新提取关键点，启用 `--include-image-xy --include-hand-hints` 并输出到 `hip_recovery/pose_hints.jsonl`。原关键点和原回放继续放在会话根目录。
+
+```bash
+/usr/bin/python3 "$phase9/scripts/compare_local_pose_gate.py" "$take"
+PYTHONPATH="$PWD:$PWD/Phase8_Workspace_Analysis/scripts:$PYTHONPATH" \
+  /usr/bin/python3 "$phase9/scripts/validate_local_position.py" "$take/hip_recovery"
+```
+
+人工标注的遮挡核心帧用于 `local_validation_01` 这段原录像。复测其他录像时，需要在原画面中重新确认遮挡帧范围后另行评估。RViz 回放以新版 `hip_recovery` 路径作为 `session_dir`。
+
+### 人体中立姿态对齐
+
+录制回放可在 TCP 位置目标上加入上臂和前臂方向偏好。离线比较固定起步姿态、中立方向优先和平衡设置，并分别检查位置误差、方向误差和自碰撞。使用 `scripts/align_recorded_posture.py`，输入是已完成髋点缓存对照的本机会话。回放时指定生成的 `posture_balanced` 或 `posture_alignment` 目录。

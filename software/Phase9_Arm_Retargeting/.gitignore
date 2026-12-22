@@ -1,0 +1,7 @@
+.venv/
+
+# Local-only recordings and large derived assets (not distributed)
+assets/local_validation_01/
+assets/rerun_20261222_posture/
+assets/local_validation_01_gate/original.avi
+**/video_bone_comparison.mp4

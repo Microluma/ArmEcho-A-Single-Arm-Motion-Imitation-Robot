@@ -1,0 +1,64 @@
+{
+  "urdf_sha256": "34e8e7aa7eabce6f145286f116d406adc608b6004893852aff707cd2c403becd",
+  "srdf_sha256": "eff81e76bb8cbbbbfa29251abb7274d658b3728c850ee7f2584290e870f276de",
+  "fixture": "synthetic two continuous arm circles",
+  "displacement_scale": 0.3,
+  "visual_step_limit_deg_per_s": 50,
+  "fps": 30,
+  "static_pose_check": {
+    "checked_poses": 181,
+    "collision_poses": 0,
+    "poses_within_1mm_and_no_collision": 181,
+    "max_static_error_mm": 9.070072124999593e-05
+  },
+  "variants": {
+    "normal-circle": {
+      "motion_duration_s": 6.0,
+      "motion_error": {
+        "frames": 181,
+        "p50_mm": 0.011715939393923624,
+        "p95_mm": 13.72801460683748,
+        "max_mm": 19.65126070495172
+      },
+      "motion_rms_mm": 6.220967344353363,
+      "maximum_error_source_time_s": 4.8,
+      "target_peak_to_peak_display_mm": [
+        149.98413478906616,
+        29.69489428905836,
+        143.9798428182522
+      ],
+      "target_path_length_mm": 932.7865194658663,
+      "maximum_target_rate_mm_s": 240.55787265269495,
+      "max_joint_step_deg": 1.700000000000033,
+      "moving_frames_at_step_limit": 64,
+      "final_tcp_residual_mm": 0.00022770659022368104,
+      "min_joint_limit_margin_deg": 12.643453820881334,
+      "dense_states_checked": 2313,
+      "dense_collision_states": 0
+    },
+    "slow-circle": {
+      "motion_duration_s": 12.0,
+      "motion_error": {
+        "frames": 361,
+        "p50_mm": 0.004489668040463821,
+        "p95_mm": 0.01113930810439012,
+        "max_mm": 0.01275864808878576
+      },
+      "motion_rms_mm": 0.006130274018835198,
+      "maximum_error_source_time_s": 6.933,
+      "target_peak_to_peak_display_mm": [
+        149.98413478906616,
+        29.69846022931405,
+        143.98196343420724
+      ],
+      "target_path_length_mm": 933.0060202570842,
+      "maximum_target_rate_mm_s": 120.36085815762259,
+      "max_joint_step_deg": 1.2332664035455103,
+      "moving_frames_at_step_limit": 0,
+      "final_tcp_residual_mm": 0.00013199094261639115,
+      "min_joint_limit_margin_deg": 11.505998962846132,
+      "dense_states_checked": 2647,
+      "dense_collision_states": 0
+    }
+  }
+}

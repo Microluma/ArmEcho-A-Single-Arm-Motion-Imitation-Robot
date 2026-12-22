@@ -1,0 +1,25 @@
+{
+  "synthetic": {
+    "status_counts": {
+      "calibrating": 11,
+      "tracking": 109,
+      "arm_low_confidence": 30
+    },
+    "max_displacement_error_m": 1.6711069443220838e-16
+  },
+  "video": {
+    "source_frames": 207,
+    "ros_messages_by_topic": {
+      "/phase9/human_pose": 207,
+      "/phase9/diagnostics": 207,
+      "/phase9/markers": 207
+    },
+    "status_counts": {
+      "calibrating": 11,
+      "tracking": 167,
+      "arm_low_confidence": 29
+    },
+    "inference_only_p50_ms": 10.572366,
+    "inference_only_p95_ms": 17.225869299999992
+  }
+}

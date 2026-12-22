@@ -1,0 +1,18 @@
+source: ros2_ws/src/arm5dof_moveit_config/config/joint_limits_simulation.yaml
+scope: v1.5 provisional simulation limits
+joint_limits_deg:
+  J1:
+  - -90
+  - 90
+  J2:
+  - -50
+  - 90
+  J3:
+  - -90
+  - 90
+  J4:
+  - -75
+  - 60
+  J5:
+  - -90
+  - 90

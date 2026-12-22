@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "arm5dof"
+version = "0.1.0"
+description = "POE kinematics and URDF generation for the self-built 5-DOF robot arm"
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.23",
+  "PyYAML>=6",
+]
+
+[project.optional-dependencies]
+# Tests: 24 test functions in 5 files. `arm5dof.ik` imports SciPy at module
+# level; tests/test_urdf.py skips the whole module (1 skip) without urdf_parser_py.
+test = [
+  "pytest>=7",
+  "scipy>=1.10",
+  "urdf_parser_py",
+]
+
+[tool.setuptools.packages.find]
+include = ["arm5dof*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

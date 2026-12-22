@@ -1,0 +1,10 @@
+# Blade-free visual cues for the offline RViz model. J1–J5 in POE degrees.
+poses:
+  cue_ready: [0, 0, 0, -12, 0]
+  cue_left: [0, 0, 0, -12, -22]
+  cue_right: [0, 0, 0, -12, 22]
+transitions:
+  ready: [home, cue_ready]
+  left: [cue_ready, cue_left]
+  right: [cue_ready, cue_right]
+  reset: [cue_ready, home]

@@ -1,0 +1,164 @@
+{
+  "urdf_sha256": "34e8e7aa7eabce6f145286f116d406adc608b6004893852aff707cd2c403becd",
+  "srdf_sha256": "eff81e76bb8cbbbbfa29251abb7274d658b3728c850ee7f2584290e870f276de",
+  "planner": "OMPL RRTConnect, MoveIt 2, empty planning scene",
+  "check_step_max_deg": 0.1,
+  "check_step_max_s": 0.01,
+  "line_tolerance_mm": 1.0,
+  "near_condition_threshold": 100.0,
+  "required_joint_limit_margin_deg": 3,
+  "characteristic_length_m": 0.1,
+  "phases": [
+    "approach",
+    "reach",
+    "retreat"
+  ],
+  "approach_offsets_mm": [
+    50.0,
+    40.0,
+    30.0,
+    20.0,
+    10.0,
+    0.0
+  ],
+  "scenarios": {
+    "downward": {
+      "sample_id": 93204,
+      "voxel_id": [
+        -6,
+        15,
+        6
+      ],
+      "target_shoulder_mm": [
+        -149.1722045800387,
+        386.48783999832426,
+        157.36982773726874
+      ],
+      "target_display_world_mm": [
+        -115.81823514043876,
+        313.8698277372287,
+        842.2421169922513
+      ],
+      "tool_axis_display_world": [
+        0.0,
+        -6.985259655936863e-17,
+        -0.9999999999999999
+      ],
+      "tool_axis_requested_deviation_deg": 0.0,
+      "reach_target_error_mm": 0.00038449607816280464,
+      "phases": {
+        "approach": {
+          "duration_s": 11.216209301000001,
+          "samples": 1174,
+          "collision_samples": 0,
+          "near_samples": 0,
+          "max_condition": 59.154993006519845,
+          "min_sigma_m_per_rad": 0.008211026815514888,
+          "max_tcp_line_error_mm": 0.29329971546411115,
+          "max_nominal_axis_error_deg": 0.01873772177935176,
+          "max_selected_axis_error_deg": 0.01873772177935176,
+          "min_limit_margin_deg": 21.12875516058533,
+          "start_offset_mm": 50.00000015328215,
+          "end_offset_mm": 19.99977597445583
+        },
+        "reach": {
+          "duration_s": 8.012669841000001,
+          "samples": 842,
+          "collision_samples": 0,
+          "near_samples": 0,
+          "max_condition": 40.18609563015626,
+          "min_sigma_m_per_rad": 0.012334008646938045,
+          "max_tcp_line_error_mm": 0.3000033845615911,
+          "max_nominal_axis_error_deg": 0.01149129896344182,
+          "max_selected_axis_error_deg": 0.01149129896344182,
+          "min_limit_margin_deg": 28.41772730905588,
+          "start_offset_mm": 19.999775974455826,
+          "end_offset_mm": 0.00014381582493854528
+        },
+        "retreat": {
+          "duration_s": 19.228874975,
+          "samples": 2000,
+          "collision_samples": 0,
+          "near_samples": 0,
+          "max_condition": 59.154986162545896,
+          "min_sigma_m_per_rad": 0.008211028445291106,
+          "max_tcp_line_error_mm": 0.3003812512069287,
+          "max_nominal_axis_error_deg": 0.018727075768537993,
+          "max_selected_axis_error_deg": 0.018727075768537993,
+          "min_limit_margin_deg": 21.128783292054408,
+          "start_offset_mm": 0.00014381582499385596,
+          "end_offset_mm": 49.999981841516544
+        }
+      }
+    },
+    "horizontal": {
+      "sample_id": 24438,
+      "voxel_id": [
+        4,
+        5,
+        17
+      ],
+      "target_shoulder_mm": [
+        102.65344309066698,
+        142.92695035356957,
+        434.3283282343278
+      ],
+      "target_display_world_mm": [
+        114.41816976359786,
+        590.828328234313,
+        1106.3051050200424
+      ],
+      "tool_axis_display_world": [
+        -1.4716685026472768e-17,
+        1.0,
+        6.985259655936863e-17
+      ],
+      "tool_axis_requested_deviation_deg": 0.0,
+      "reach_target_error_mm": 0.00019078687531475075,
+      "phases": {
+        "approach": {
+          "duration_s": 15.112800484000001,
+          "samples": 1572,
+          "collision_samples": 0,
+          "near_samples": 0,
+          "max_condition": 62.042000367786976,
+          "min_sigma_m_per_rad": 0.00803802140276378,
+          "max_tcp_line_error_mm": 0.24516276358933234,
+          "max_nominal_axis_error_deg": 4.6463614813471745e-05,
+          "max_selected_axis_error_deg": 4.6463614813471745e-05,
+          "min_limit_margin_deg": 5.317370685415992,
+          "start_offset_mm": 49.999999437814026,
+          "end_offset_mm": 20.000066648522164
+        },
+        "reach": {
+          "duration_s": 11.468272453,
+          "samples": 1202,
+          "collision_samples": 0,
+          "near_samples": 0,
+          "max_condition": 45.439694609084896,
+          "min_sigma_m_per_rad": 0.012012546758030889,
+          "max_tcp_line_error_mm": 0.38746232188671653,
+          "max_nominal_axis_error_deg": 3.5984916387424046e-05,
+          "max_selected_axis_error_deg": 3.5984916387424046e-05,
+          "min_limit_margin_deg": 5.313892711533919,
+          "start_offset_mm": 20.000066648522164,
+          "end_offset_mm": -6.655245471389351e-05
+        },
+        "retreat": {
+          "duration_s": 26.581089103000004,
+          "samples": 2781,
+          "collision_samples": 0,
+          "near_samples": 0,
+          "max_condition": 62.042088312271176,
+          "min_sigma_m_per_rad": 0.008038011361544336,
+          "max_tcp_line_error_mm": 0.38750424430069147,
+          "max_nominal_axis_error_deg": 9.033119176051445e-05,
+          "max_selected_axis_error_deg": 9.033119176051445e-05,
+          "min_limit_margin_deg": 5.313892711533919,
+          "start_offset_mm": -6.655245471389351e-05,
+          "end_offset_mm": 50.00014258093927
+        }
+      }
+    }
+  }
+}

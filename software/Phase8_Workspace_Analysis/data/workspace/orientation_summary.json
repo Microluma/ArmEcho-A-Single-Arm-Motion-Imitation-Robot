@@ -1,0 +1,343 @@
+{
+  "cone_half_angle_deg": 10,
+  "upright_sampled_height_min_m": 0.7403623568823765,
+  "upright_sampled_height_max_m": 1.638237080857062,
+  "directions": {
+    "downward": {
+      "direction_display_world": [
+        0,
+        0,
+        -1
+      ],
+      "direction_shoulder": [
+        -0.08490641824706853,
+        0.9963889301575234,
+        1.0302869668521454e-13
+      ],
+      "poses": 1016,
+      "occupied_voxels": 522,
+      "targets": [
+        {
+          "voxel_id": [
+            -1,
+            19,
+            -1
+          ],
+          "position_m": [
+            -0.0125,
+            0.48750000000000004,
+            -0.0125
+          ],
+          "seed_sample_id": 37124,
+          "ik_within_tolerance": 0,
+          "best_position_error_m": 0.002998747653968042,
+          "best_axis_error_deg": 1.786608854409546,
+          "collision_free_ik": [],
+          "collision_free_cone_ik": [
+            {
+              "q_deg": [
+                13.468825947090993,
+                -44.051190951792144,
+                -18.712798300126135,
+                -11.196259605242265,
+                -20.418282977479247
+              ],
+              "position_error_m": 2.2662309765473296e-05,
+              "axis_error_deg": 0.014289210988208904
+            }
+          ]
+        },
+        {
+          "voxel_id": [
+            -4,
+            9,
+            11
+          ],
+          "position_m": [
+            -0.08750000000000001,
+            0.23750000000000002,
+            0.28750000000000003
+          ],
+          "seed_sample_id": 94871,
+          "ik_within_tolerance": 0,
+          "best_position_error_m": 0.006321807736655283,
+          "best_axis_error_deg": 7.227375303825044,
+          "collision_free_ik": [],
+          "collision_free_cone_ik": []
+        },
+        {
+          "voxel_id": [
+            -12,
+            10,
+            -3
+          ],
+          "position_m": [
+            -0.28750000000000003,
+            0.2625,
+            -0.0625
+          ],
+          "seed_sample_id": 23960,
+          "ik_within_tolerance": 0,
+          "best_position_error_m": 0.0018524019239540672,
+          "best_axis_error_deg": 2.608479722019857,
+          "collision_free_ik": [],
+          "collision_free_cone_ik": [
+            {
+              "q_deg": [
+                85.11193868549563,
+                -35.05639165199218,
+                14.38935649180384,
+                50.617195111911364,
+                89.97747552571849
+              ],
+              "position_error_m": 7.999589302910877e-05,
+              "axis_error_deg": 0.11254512619669063
+            }
+          ]
+        },
+        {
+          "voxel_id": [
+            6,
+            10,
+            7
+          ],
+          "position_m": [
+            0.1625,
+            0.2625,
+            0.1875
+          ],
+          "seed_sample_id": 68903,
+          "ik_within_tolerance": 0,
+          "best_position_error_m": 0.00837232394763313,
+          "best_axis_error_deg": 5.5646918220451305,
+          "collision_free_ik": [],
+          "collision_free_cone_ik": []
+        },
+        {
+          "voxel_id": [
+            -9,
+            16,
+            5
+          ],
+          "position_m": [
+            -0.21250000000000002,
+            0.41250000000000003,
+            0.1375
+          ],
+          "seed_sample_id": 27836,
+          "ik_within_tolerance": 0,
+          "best_position_error_m": 0.008056270606457371,
+          "best_axis_error_deg": 6.7609988127156555,
+          "collision_free_ik": [],
+          "collision_free_cone_ik": []
+        },
+        {
+          "voxel_id": [
+            8,
+            16,
+            -4
+          ],
+          "position_m": [
+            0.21250000000000002,
+            0.41250000000000003,
+            -0.08750000000000001
+          ],
+          "seed_sample_id": 49594,
+          "ik_within_tolerance": 0,
+          "best_position_error_m": 0.002452251027880646,
+          "best_axis_error_deg": 6.3079000275123205,
+          "collision_free_ik": [],
+          "collision_free_cone_ik": [
+            {
+              "q_deg": [
+                -47.16703584221815,
+                -48.502923145293344,
+                8.530274598681771,
+                -74.99999980781537,
+                -7.223275305712272
+              ],
+              "position_error_m": 3.1869022275881825e-05,
+              "axis_error_deg": 0.039495014400751545
+            }
+          ]
+        }
+      ],
+      "verified_targets": 0,
+      "verified_cone_targets": 3
+    },
+    "horizontal": {
+      "direction_display_world": [
+        0,
+        1,
+        0
+      ],
+      "direction_shoulder": [
+        -6.938893903907228e-18,
+        -1.0347278589506459e-13,
+        1.0
+      ],
+      "poses": 3854,
+      "occupied_voxels": 694,
+      "targets": [
+        {
+          "voxel_id": [
+            0,
+            0,
+            19
+          ],
+          "position_m": [
+            0.0125,
+            0.0125,
+            0.48750000000000004
+          ],
+          "seed_sample_id": 72067,
+          "ik_within_tolerance": 0,
+          "best_position_error_m": 0.0016977560175093337,
+          "best_axis_error_deg": 1.0015766308576317,
+          "collision_free_ik": [],
+          "collision_free_cone_ik": [
+            {
+              "q_deg": [
+                -89.99999999772066,
+                38.09529502528853,
+                -75.16035701632292,
+                -7.63618637007498,
+                -77.2616980843189
+              ],
+              "position_error_m": 0.0008077356382029529,
+              "axis_error_deg": 0.7112704771891428
+            }
+          ]
+        },
+        {
+          "voxel_id": [
+            -9,
+            7,
+            9
+          ],
+          "position_m": [
+            -0.21250000000000002,
+            0.1875,
+            0.23750000000000002
+          ],
+          "seed_sample_id": 288,
+          "ik_within_tolerance": 0,
+          "best_position_error_m": 0.002967007963701912,
+          "best_axis_error_deg": 4.594632907639548,
+          "collision_free_ik": [],
+          "collision_free_cone_ik": [
+            {
+              "q_deg": [
+                55.65919664576334,
+                -40.10456852870589,
+                -85.43410865237978,
+                56.40778864223587,
+                70.27014215925136
+              ],
+              "position_error_m": 1.0693902604900742e-09,
+              "axis_error_deg": 1.0224183356658334e-06
+            }
+          ]
+        },
+        {
+          "voxel_id": [
+            11,
+            3,
+            10
+          ],
+          "position_m": [
+            0.28750000000000003,
+            0.08750000000000001,
+            0.2625
+          ],
+          "seed_sample_id": 79434,
+          "ik_within_tolerance": 0,
+          "best_position_error_m": 0.005631267263736664,
+          "best_axis_error_deg": 7.931066989526425,
+          "collision_free_ik": [],
+          "collision_free_cone_ik": []
+        },
+        {
+          "voxel_id": [
+            1,
+            9,
+            13
+          ],
+          "position_m": [
+            0.037500000000000006,
+            0.23750000000000002,
+            0.3375
+          ],
+          "seed_sample_id": 92772,
+          "ik_within_tolerance": 1,
+          "best_position_error_m": 5.68634205659191e-15,
+          "best_axis_error_deg": 6.669808594903398e-12,
+          "collision_free_ik": [
+            {
+              "q_deg": [
+                -0.004369117500433962,
+                -16.80320385343149,
+                -84.67555442344955,
+                41.34827960435434,
+                81.56527235798086
+              ],
+              "position_error_m": 1.385435058003714e-08,
+              "axis_error_deg": 1.2569326665099243e-05
+            }
+          ],
+          "collision_free_cone_ik": [
+            {
+              "q_deg": [
+                5.7552751716617525,
+                -15.668401243026334,
+                -78.97247806005899,
+                38.65431669272557,
+                63.46233063375889
+              ],
+              "position_error_m": 5.718668604288925e-14,
+              "axis_error_deg": 3.235750076243462e-11
+            }
+          ]
+        },
+        {
+          "voxel_id": [
+            -9,
+            -3,
+            16
+          ],
+          "position_m": [
+            -0.21250000000000002,
+            -0.0625,
+            0.41250000000000003
+          ],
+          "seed_sample_id": 14936,
+          "ik_within_tolerance": 0,
+          "best_position_error_m": 0.00526532904308277,
+          "best_axis_error_deg": 6.238016741839438,
+          "collision_free_ik": [],
+          "collision_free_cone_ik": []
+        },
+        {
+          "voxel_id": [
+            -1,
+            -9,
+            17
+          ],
+          "position_m": [
+            -0.0125,
+            -0.21250000000000002,
+            0.4375
+          ],
+          "seed_sample_id": 27681,
+          "ik_within_tolerance": 0,
+          "best_position_error_m": 0.0059204488435637154,
+          "best_axis_error_deg": 5.614050256137475,
+          "collision_free_ik": [],
+          "collision_free_cone_ik": []
+        }
+      ],
+      "verified_targets": 1,
+      "verified_cone_targets": 3
+    }
+  }
+}

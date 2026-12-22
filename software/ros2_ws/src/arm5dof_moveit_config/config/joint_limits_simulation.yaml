@@ -1,0 +1,42 @@
+# Offline planning bounds only. Values use radians and seconds.
+joint_limits:
+  J1:
+    has_position_limits: true
+    min_position: -1.570796326795
+    max_position: 1.570796326795
+    has_velocity_limits: true
+    max_velocity: 0.25
+    has_acceleration_limits: true
+    max_acceleration: 0.50
+  J2:
+    has_position_limits: true
+    min_position: -0.872664625997
+    max_position: 1.570796326795
+    has_velocity_limits: true
+    max_velocity: 0.25
+    has_acceleration_limits: true
+    max_acceleration: 0.50
+  J3:
+    has_position_limits: true
+    min_position: -1.570796326795
+    max_position: 1.570796326795
+    has_velocity_limits: true
+    max_velocity: 0.25
+    has_acceleration_limits: true
+    max_acceleration: 0.50
+  J4:
+    has_position_limits: true
+    min_position: -1.308996938996
+    max_position: 1.047197551197
+    has_velocity_limits: true
+    max_velocity: 0.25
+    has_acceleration_limits: true
+    max_acceleration: 0.50
+  J5:
+    has_position_limits: true
+    min_position: -1.570796326795
+    max_position: 1.570796326795
+    has_velocity_limits: true
+    max_velocity: 0.25
+    has_acceleration_limits: true
+    max_acceleration: 0.50

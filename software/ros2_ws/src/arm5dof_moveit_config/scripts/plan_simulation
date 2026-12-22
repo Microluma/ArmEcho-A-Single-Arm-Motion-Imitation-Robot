@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Request an offline joint or TCP plan through MoveIt."""
+
+import argparse
+from math import degrees, isfinite, radians
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+import numpy as np
+import rclpy
+import yaml
+from ament_index_python.packages import get_package_share_directory
+from moveit_msgs.msg import Constraints, JointConstraint, MoveItErrorCodes
+from moveit_msgs.srv import GetMotionPlan, GetStateValidity
+from rclpy.parameter import Parameter
+from rclpy.parameter_client import AsyncParameterClient
+
+from arm5dof.ik import solve_tcp_ik
+from arm5dof.model import load_robot_model
+from arm5dof.poe import forward_kinematics
+from arm5dof.se3 import transform_from_xyz_rpy
+
+
+JOINT_NAMES = ["J1", "J2", "J3", "J4", "J5"]
+
+
+def wait_for_result(node, future, timeout):
+    rclpy.spin_until_future_complete(node, future, timeout_sec=timeout)
+    if not future.done():
+        raise RuntimeError("MoveIt service request timed out")
+    return future.result()
+
+
+def planning_bounds(node):
+    client = AsyncParameterClient(node, "move_group")
+    if not client.wait_for_services(timeout_sec=5):
+        raise RuntimeError("MoveIt parameter services are unavailable")
+    keys = [
+        f"robot_description_planning.joint_limits.{name}.{bound}_position"
+        for name in JOINT_NAMES
+        for bound in ("min", "max")
+    ]
+    result = wait_for_result(node, client.get_parameters(keys), 5).values
+    if len(result) != len(keys) or any(value.type != Parameter.Type.DOUBLE.value for value in result):
+        raise RuntimeError("Launch profile:=simulation to load provisional joint limits")
+    return np.array([value.double_value for value in result]).reshape(-1, 2)
+
+
+def check_bounds(angles, bounds):
+    for joint, angle, (lower, upper) in zip(JOINT_NAMES, angles, bounds, strict=True):
+        if angle < lower - 1e-10 or angle > upper + 1e-10:
+            raise ValueError(
+                f"{joint}: {degrees(angle):g} deg is outside [{degrees(lower):g}, {degrees(upper):g}] deg"
+            )
+
+
+def make_plan(node, client, start, target, *, preview_cue=False):
+    request = GetMotionPlan.Request()
+    motion = request.motion_plan_request
+    motion.group_name = "arm"
+    motion.pipeline_id = "ompl"
+    motion.planner_id = "RRTConnect"
+    motion.allowed_planning_time = 5.0
+    motion.num_planning_attempts = 1
+    motion.max_velocity_scaling_factor = 1.0
+    motion.max_acceleration_scaling_factor = 1.0
+    motion.start_state.joint_state.name = JOINT_NAMES
+    motion.start_state.joint_state.position = list(map(float, start))
+    motion.goal_constraints = [Constraints(joint_constraints=[
+        JointConstraint(
+            joint_name=name, position=float(angle), tolerance_above=0.0002,
+            tolerance_below=0.0002, weight=1.0,
+        )
+        for name, angle in zip(JOINT_NAMES, target, strict=True)
+    ])]
+    if preview_cue:
+        motion.max_velocity_scaling_factor = 0.35
+        motion.max_acceleration_scaling_factor = 0.35
+        motion.path_constraints = Constraints(joint_constraints=[
+            JointConstraint(
+                joint_name=name, position=float((a + b) / 2),
+                tolerance_above=float(abs(a - b) / 2 + 0.002),
+                tolerance_below=float(abs(a - b) / 2 + 0.002), weight=1.0,
+            )
+            for name, a, b in zip(JOINT_NAMES, start, target, strict=True)
+        ])
+    return wait_for_result(node, client.call_async(request), 15).motion_plan_response
+
+
+def tcp_geometry():
+    config = Path(get_package_share_directory("arm5dof_moveit_config")) / "config"
+    description = Path(get_package_share_directory("arm5dof_description"))
+    model = load_robot_model(config / "robot_geometry.yaml")
+    robot = ET.parse(description / "urdf/arm_5dof.urdf")
+    origin = robot.find("joint[@name='tcp_joint']/origin")
+    if origin is None:
+        raise ValueError("The robot description is missing tcp_joint")
+    return model, transform_from_xyz_rpy(
+        np.fromstring(origin.attrib["xyz"], sep=" "),
+        *np.fromstring(origin.attrib["rpy"], sep=" "),
+    )
+
+
+def plan_to_tcp(node, planner, start, bounds, position, direction):
+    model, tool_to_tcp = tcp_geometry()
+    ik = solve_tcp_ik(model, tool_to_tcp, position, direction, *bounds.T, seed_rad=start)
+    if not ik.solutions:
+        raise RuntimeError(
+            f"No IK solution within the requested tolerances. Best: "
+            f"{ik.best.position_error_m * 1000:.2f} mm, {degrees(ik.best.axis_error_rad):.2f} deg."
+        )
+
+    validity = node.create_client(GetStateValidity, "check_state_validity")
+    if not validity.wait_for_service(timeout_sec=5):
+        raise RuntimeError("MoveIt check_state_validity service is unavailable")
+    rejected = set()
+    valid_goal_count = 0
+    for solution in ik.solutions:
+        target = solution.joint_angles
+        request = GetStateValidity.Request()
+        request.group_name = "arm"
+        request.robot_state.joint_state.name = JOINT_NAMES
+        request.robot_state.joint_state.position = target.tolist()
+        result = wait_for_result(node, validity.call_async(request), 5)
+        if not result.valid:
+            rejected.update("/".join(sorted((contact.contact_body_1, contact.contact_body_2))) for contact in result.contacts)
+            continue
+        valid_goal_count += 1
+        response = make_plan(node, planner, start, target)
+        trajectory = response.trajectory.joint_trajectory
+        if response.error_code.val != MoveItErrorCodes.SUCCESS or not trajectory.points:
+            continue
+        last = dict(zip(trajectory.joint_names, trajectory.points[-1].positions))
+        actual = forward_kinematics(model, [last[joint] for joint in JOINT_NAMES]) @ tool_to_tcp
+        tip_error_mm = np.linalg.norm(actual[:3, 3] - position) * 1000
+        z = direction / np.linalg.norm(direction)
+        axis_error_deg = degrees(np.arctan2(np.linalg.norm(np.cross(actual[:3, 2], z)), actual[:3, 2] @ z))
+        if tip_error_mm <= 1.0 and axis_error_deg <= 1.0:
+            print(f"Final TCP error: {tip_error_mm:.3f} mm, tool axis error: {axis_error_deg:.3f} deg")
+            return response
+
+    if not valid_goal_count:
+        pairs = ", ".join(sorted(rejected)) or "none reported"
+        raise RuntimeError(f"MoveIt rejected all IK goal states. Contacts: {pairs}")
+    raise RuntimeError("MoveIt found no path that reached a valid IK goal within tolerance")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    goal = parser.add_mutually_exclusive_group()
+    goal.add_argument("--goal-deg", type=float, nargs=5, help="target J1–J5 in degrees")
+    goal.add_argument("--tcp-mm", type=float, nargs=3, help="TCP XYZ in base_link, in millimetres")
+    config = Path(get_package_share_directory("arm5dof_moveit_config")) / "config"
+    cues = yaml.safe_load((config / "offline_cues.yaml").read_text(encoding="utf-8"))
+    goal.add_argument("--cue", choices=cues["transitions"], help="plan a blade-free RViz cue")
+    parser.add_argument("--tool-z", type=float, nargs=3, help="target direction of TCP +Z, in base_link")
+    parser.add_argument("--start-deg", type=float, nargs=5, help="start J1–J5 in degrees")
+    args = parser.parse_args()
+    if (args.tcp_mm is None) != (args.tool_z is None):
+        parser.error("--tcp-mm and --tool-z must be provided together")
+    start_deg = args.start_deg if args.start_deg is not None else [0.0] * len(JOINT_NAMES)
+    target_deg = args.goal_deg if args.goal_deg is not None else [20, 15, 10, 25, -20]
+    if args.cue is not None:
+        if args.start_deg is not None:
+            parser.error("--cue uses its predefined starting pose")
+        named_poses = {"home": [0.0] * len(JOINT_NAMES), **cues["poses"]}
+        from_pose, to_pose = cues["transitions"][args.cue]
+        start_deg, target_deg = named_poses[from_pose], named_poses[to_pose]
+    if not all(map(isfinite, [*start_deg, *target_deg])):
+        parser.error("joint angles must be finite")
+
+    rclpy.init(args=[])
+    node = rclpy.create_node("arm5dof_simulation_plan")
+    try:
+        client = node.create_client(GetMotionPlan, "plan_kinematic_path")
+        if not client.wait_for_service(timeout_sec=10):
+            raise RuntimeError("MoveIt plan_kinematic_path service is unavailable")
+        bounds = planning_bounds(node)
+        start = np.deg2rad(start_deg)
+        check_bounds(start, bounds)
+        if args.tcp_mm is not None:
+            result = plan_to_tcp(
+                node, client, start, bounds, np.asarray(args.tcp_mm) / 1000, np.asarray(args.tool_z)
+            )
+        else:
+            target = np.deg2rad(target_deg)
+            check_bounds(target, bounds)
+            result = make_plan(node, client, start, target, preview_cue=args.cue is not None)
+        if result.error_code.val != MoveItErrorCodes.SUCCESS:
+            raise RuntimeError(f"MoveIt planning failed with code {result.error_code.val}")
+        points = result.trajectory.joint_trajectory.points
+        if not points:
+            raise RuntimeError("MoveIt returned an empty trajectory")
+        end = points[-1].time_from_start
+        print(f"Plan only: {len(points)} waypoints, {end.sec + end.nanosec * 1e-9:.2f} s")
+        return 0
+    except (ValueError, RuntimeError) as error:
+        node.get_logger().error(str(error))
+        return 1
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

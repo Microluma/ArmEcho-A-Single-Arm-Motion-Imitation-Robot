@@ -1,0 +1,44 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Pose and displacement
+      Enabled: true
+      Topic:
+        Depth: 10
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /phase9/markers
+      Value: true
+  Global Options:
+    Background Color: 24; 32; 43
+    Fixed Frame: phase9_preview
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+  Transformation:
+    Current:
+      Class: rviz_default_plugins/TF
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 2.15
+      Focal Point:
+        X: 0.27
+        Y: 0
+        Z: -0.23
+      Pitch: 0.19
+      Target Frame: <Fixed Frame>
+      Yaw: 4.34
+Window Geometry:
+  Height: 810
+  Width: 1350
+  X: 80
+  Y: 80

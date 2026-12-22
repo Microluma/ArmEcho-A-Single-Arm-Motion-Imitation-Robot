@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<robot name="arm_5dof">
+  <group name="arm">
+    <chain base_link="base_link" tip_link="tcp"/>
+  </group>
+  <group_state name="home" group="arm">
+    <joint name="J1" value="0"/>
+    <joint name="J2" value="0"/>
+    <joint name="J3" value="0"/>
+    <joint name="J4" value="0"/>
+    <joint name="J5" value="0"/>
+  </group_state>
+  <!-- Keep adjacent link checks enabled until their interfaces have been
+       reviewed across the measured mechanical range. -->
+</robot>

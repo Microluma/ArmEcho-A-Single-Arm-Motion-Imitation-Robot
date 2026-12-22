@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Generated from robot_geometry.yaml by tools/generate_urdf.py. DO NOT EDIT BY HAND. -->
+<!-- Root link base_link = CS_SHOULDER_J1 (shoulder centre); tip link tool0 = CS_TOOL. -->
+<!-- Joint limits, effort and velocity are PLACEHOLDERS until measured values are available. -->
+<robot name="arm_5dof">
+
+  <material name="joint_marker"><color rgba="1.0 0.55 0.05 1.0"/></material>
+  <material name="upper_arm"><color rgba="0.20 0.40 0.90 1.0"/></material>
+  <material name="forearm"><color rgba="0.20 0.70 0.30 1.0"/></material>
+
+  <material name="cad_base_link"><color rgba="0.47 0.56 0.64 1"/></material>
+  <material name="cad_link1"><color rgba="0.24 0.48 0.80 1"/></material>
+  <material name="cad_link2"><color rgba="0.12 0.62 0.56 1"/></material>
+  <material name="cad_link3"><color rgba="0.85 0.52 0.22 1"/></material>
+  <material name="cad_link4"><color rgba="0.51 0.38 0.73 1"/></material>
+  <material name="cad_link5"><color rgba="0.73 0.30 0.41 1"/></material>
+
+  <material name="tcp_marker"><color rgba="1 0.76 0.12 1"/></material>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 -0 0"/>
+      <geometry><mesh filename="package://arm5dof_description/meshes/base_link.STL" scale="1 1 1"/></geometry>
+      <material name="cad_base_link"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 -0 0"/>
+      <geometry><mesh filename="package://arm5dof_description/meshes/collision/base_link_collision.STL" scale="1 1 1"/></geometry>
+    </collision>
+  </link>
+
+  <link name="link1">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 -0 0"/>
+      <geometry><mesh filename="package://arm5dof_description/meshes/link_1.STL" scale="1 1 1"/></geometry>
+      <material name="cad_link1"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 -0 0"/>
+      <geometry><mesh filename="package://arm5dof_description/meshes/collision/link_1_collision.STL" scale="1 1 1"/></geometry>
+    </collision>
+  </link>
+
+  <link name="link2">
+    <visual>
+      <origin xyz="0 0 0" rpy="-1.57079632679 -1.57079632679 0"/>
+      <geometry><mesh filename="package://arm5dof_description/meshes/link_2.STL" scale="1 1 1"/></geometry>
+      <material name="cad_link2"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="-1.57079632679 -1.57079632679 0"/>
+      <geometry><mesh filename="package://arm5dof_description/meshes/collision/link_2_collision.STL" scale="1 1 1"/></geometry>
+    </collision>
+  </link>
+
+  <link name="link3">
+    <visual>
+      <origin xyz="-0.0005 -1.6899891114e-05 -0.245003263111" rpy="0.922693870062 -0 0"/>
+      <geometry><mesh filename="package://arm5dof_description/meshes/link_3.STL" scale="1 1 1"/></geometry>
+      <material name="cad_link3"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.0005 -1.6899891114e-05 -0.245003263111" rpy="0.922693870062 -0 0"/>
+      <geometry><mesh filename="package://arm5dof_description/meshes/collision/link_3_collision.STL" scale="1 1 1"/></geometry>
+    </collision>
+  </link>
+
+  <link name="link4">
+    <visual>
+      <origin xyz="-0.000502121903534 0.245003262078 -1.87228954945e-05" rpy="2.49367301561 -0.0931212299538 -6.96908852161e-18"/>
+      <geometry><mesh filename="package://arm5dof_description/meshes/link_4.STL" scale="1 1 1"/></geometry>
+      <material name="cad_link4"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.000502121903534 0.245003262078 -1.87228954945e-05" rpy="2.49367301561 -0.0931212299538 -6.96908852161e-18"/>
+      <geometry><mesh filename="package://arm5dof_description/meshes/collision/link_4_collision.STL" scale="1 1 1"/></geometry>
+    </collision>
+  </link>
+
+  <link name="link5">
+    <visual>
+      <origin xyz="-0.100233402162 -0.0579346811579 -0.381310094818" rpy="0.872935556934 -0.491996964396 -2.51226875849"/>
+      <geometry><mesh filename="package://arm5dof_description/meshes/link_5_poe_zero.STL" scale="1 1 1"/></geometry>
+      <material name="cad_link5"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.100233402162 -0.0579346811579 -0.381310094818" rpy="0.872935556934 -0.491996964396 -2.51226875849"/>
+      <geometry><mesh filename="package://arm5dof_description/meshes/collision/link_5_collision.STL" scale="1 1 1"/></geometry>
+    </collision>
+  </link>
+
+  <link name="tool0">
+  </link>
+
+  <link name="tcp">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 -0 0"/>
+      <geometry><sphere radius="0.004"/></geometry>
+      <material name="tcp_marker"/>
+    </visual>
+  </link>
+
+  <joint name="J1" type="revolute">
+    <parent link="base_link"/>
+    <child link="link1"/>
+    <origin xyz="0 0 0" rpy="0 -0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159265359" upper="3.14159265359" effort="10" velocity="1"/>
+  </joint>
+
+  <joint name="J2" type="revolute">
+    <parent link="link1"/>
+    <child link="link2"/>
+    <origin xyz="0 0 0" rpy="1.57079632679 -0 1.57079632679"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159265359" upper="3.14159265359" effort="10" velocity="1"/>
+  </joint>
+
+  <joint name="J3" type="revolute">
+    <parent link="link2"/>
+    <child link="link3"/>
+    <origin xyz="0.195334332837 0.14788880159 0.0005" rpy="-2.49349019686 -1.57079632679 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159265359" upper="3.14159265359" effort="10" velocity="1"/>
+  </joint>
+
+  <joint name="J4" type="revolute">
+    <parent link="link3"/>
+    <child link="link4"/>
+    <origin xyz="1.68736567238e-06 -1.57585336724e-07 2.77555756156e-17" rpy="-1.57097835346 -1.69997130339e-05 -0.0931212284066"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159265359" upper="3.14159265359" effort="10" velocity="1"/>
+  </joint>
+
+  <joint name="J5" type="revolute">
+    <parent link="link4"/>
+    <child link="link5"/>
+    <origin xyz="0.0784902181199 -0.145587010224 -1.97327510952e-05" rpy="-1.57066127133 -0.523690317754 -2.64734195627"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159265359" upper="3.14159265359" effort="10" velocity="1"/>
+  </joint>
+
+  <joint name="tool_joint" type="fixed">
+    <parent link="link5"/>
+    <child link="tool0"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <joint name="tcp_joint" type="fixed">
+    <parent link="tool0"/>
+    <child link="tcp"/>
+    <origin xyz="-0.0241533689927 -0.0291151715164 0.0869948880905" rpy="0 -0 0"/>
+  </joint>
+
+</robot>

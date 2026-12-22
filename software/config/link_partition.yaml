@@ -1,0 +1,185 @@
+# Link partition of the final SolidWorks assembly (机械装配体3.SLDASM).
+# One top-level SolidWorks component instance belongs to exactly one link.
+# Imported STEP parts inside a motor subassembly follow that motor assembly.
+#
+# Naming convention:
+#   base_link = fixed base / column / battery / supports
+#   link1..link5 = the five moving rigid bodies
+#   tool0 = frame only (at CS_TOOL), fixed child of link5
+#
+# First-pass convention for vendor motor assemblies:
+#   the complete imported motor subassembly is assigned to the PARENT link
+#   (stator side).  The output flange / rotor, if modelled separately, can be
+#   split into the child link later without changing the kinematic joint.
+
+robot: arm_5dof
+source_assembly: 01_CAD/机械装配体3.SLDASM
+top_level_component_instances: 30
+reference_master_record: docs/reference/五轴机械臂_工程数据与进度总记录_v1.1.docx
+cad_frames:
+  base: CS_SHOULDER_J1
+  tool: CS_TOOL
+
+joints:
+  J1:
+    type: revolute
+    parent: base_link
+    child: link1
+    motor_instance: 899电机-1
+  J2:
+    type: revolute
+    parent: link1
+    child: link2
+    motor_instance: 799电机-1
+  J3:
+    type: revolute
+    parent: link2
+    child: link3
+    motor_instance: 899电机-2
+  J4:
+    type: revolute
+    parent: link3
+    child: link4
+    motor_instance: 799电机-3
+  J5:
+    type: revolute
+    parent: link4
+    child: link5
+    motor_instance: 599电机-2
+  tool_joint:
+    type: fixed
+    parent: link5
+    child: tool0
+
+links:
+  base_link:
+    parent_joint: null
+    frame: CS_SHOULDER_J1
+    role: 固定基座、立柱、电池、固定支撑
+    components:
+      - 底座-1
+      - 底座-2
+      - 铝材管-1
+      - 机与铝连接件-1
+      - 机与铝连接件-2
+      - 电机保护壳-1
+      - 电机保护壳-3
+      - 电池摆放件-1
+      - 899电机-1
+
+  link1:
+    parent_joint: J1
+    role: 第一运动体（J1 输出到 J2 之间）
+    components:
+      - 一号与二号连接件改-1
+      - 799电机-1
+      - 二号电机保护件-1
+      - 内径18外径37轴承-1
+
+  link2:
+    parent_joint: J2
+    role: 上臂（J2 输出到 J3 之间）
+    components:
+      - 大臂1改造-1
+      - 大臂2改造-1
+      - 大臂外甲1-1
+      - 大臂外甲2-1
+      - 899电机-2
+
+  link3:
+    parent_joint: J3
+    role: 肘部连接体（J3 输出到 J4 之间）
+    components:
+      - 三号与四号连接件改-1
+      - 799电机-3
+      - 四号电机保护件改-1
+      - 内径18外径37轴承-3
+
+  link4:
+    parent_joint: J4
+    role: 前臂（J4 输出到 J5 之间）
+    components:
+      - 小臂1-2
+      - 小臂2-2
+      - 小臂外甲1-2
+      - 小臂外甲2-2
+      - 599电机-2
+
+  link5:
+    parent_joint: J5
+    role: 腕部及末端执行器本体
+    components:
+      - 腕关节-1
+      - 机械手-1
+      - 插销111-1
+
+  tool0:
+    parent_joint: tool_joint
+    frame: CS_TOOL
+    role: 末端法兰参考坐标系（无实体零件；尚未安装夹爪，不等同于最终 TCP）
+    components: []
+
+# Bulk STL export is intentionally not considered ready until the following
+# physical-model questions are closed.
+export_status: pending_pose_reconciliation_and_motor_visual_split
+pending_confirmations:
+  link2_origin_review:
+    status: verified_no_axis_error
+    note: >-
+      当前 link2 原点 (0,0,0) 与参考点 Q2=(26.55,0,0) 都在 J2 轴线上
+      (J2 轴为过 Q2、方向为 +X 的直线)。因此当前 URDF 的 J2 旋转轴没有
+      偏移；把原点改到 Q2 只是沿同一旋转轴的坐标系平移，不是运动学修正。
+  wrist_joint_link_assignment:
+    status: confirmed_scheme_A_by_user_record
+    current_assumption: scheme_A
+    scheme_A: 腕关节-1、机械手-1、插销111-1 均在 link5
+    scheme_B: 腕关节-1 在 link4；机械手-1、插销111-1 在 link5
+    note: >-
+      v1.1 总记录第 2.1/2.2 节明确 J5 与腕部/末端组件刚性连接，并按 scheme_A
+      把腕关节、机械手、插销放入 link5；第 6 节仍列有最终实物复核项。
+      当前按 scheme_A 设计基准处理。
+  motor_output_flange_visual_split:
+    status: pending_cad_split
+    rule: >-
+      最终 visual/collision 模型建议把电机外壳与定子归父 Link，转子与输出
+      法兰归子 Link；若厂家 STEP 暂难拆分，可先用简化电机外壳模型并明确标注。
+    note: 当前 links 表是运动学/刚体归属，整台厂家电机先归父 Link；视觉拆分不增加自由度。
+  tool0_vs_tcp:
+    status: clarified
+    tool0: 末端法兰参考坐标系，位于 CS_TOOL / Q5_POINT
+    tcp: 尚未定义；安装夹爪后用 tool0 -> tcp 的固定变换扩展
+  cs_tool_cad_object:
+    status: deferred_use_point5
+    note: >-
+      用户明确：当前没有固定夹爪，先忽略 CS_TOOL，用 Q5_POINT（Point5）
+      作为末端参考点。数学模型的 tool0 仍位于 Q5_POINT；V1.0 的
+      X/Y/Z 方向仅作为虚拟参考保留，SolidWorks 中不再要求新建同名 CS_TOOL。
+
+latest_step_export:
+  file: ../机械装配体3.STEP
+  header_export_time: "2026-12-17T05:20:58"
+  root_product: 机械装配体3
+  top_level_component_instances: 30
+  product_definitions: 55
+  assembly_usage_occurrences: 115
+  status: naming_rule_confirmed_pose_mismatch_pending
+  naming_authority: 原始总记录 / 旧版 SLDASM 名称
+  geometry_role: 视觉几何候选来源（待确认零位后使用）
+  kinematic_baseline: V1.0 POE 数据（CS_SHOULDER_J1 / Q5_POINT）
+  pose_check:
+    status: mismatch_with_v1_zero_pose
+    evidence: >-
+      基础件（底座、铝材管、机与铝连接件、899电机-1等）位置一致，但运动组件位置明显不同：
+      899电机-2 平移差约19.35mm，599电机-2 约86.33mm，机械手-1 约129.76mm。
+      这表明新 STEP 的关节姿态与 V1.0 使用的零位不是同一个装配姿态。
+    required_action: >-
+      需要在 SolidWorks 中将机械臂恢复到 V1.0 零位后重新导出 STEP，或明确以新姿态为零位并重新提取 POE 数据。
+  differences_from_current_partition:
+    - current: 腕关节
+      step: 腕关节改
+      canonical_name: 腕关节
+      proposed_link_if_authoritative: link5
+    - current: 小臂外甲1 + 小臂外甲2
+      step: 小臂外甲2 x2 (小臂外甲1 absent)
+      canonical_names: [小臂外甲1, 小臂外甲2]
+      proposed_link_if_authoritative: link4

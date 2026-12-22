@@ -1,0 +1,19 @@
+{
+  "frame": "CS_SHOULDER_J1",
+  "count": 100000,
+  "min_xyz_m": [
+    -0.4997059382011556,
+    -0.40019917295737906,
+    -0.3091014089434382
+  ],
+  "max_xyz_m": [
+    0.4997096988718912,
+    0.49994330501627543,
+    0.5002070916772297
+  ],
+  "max_shoulder_radius_m": 0.5002187330441193,
+  "max_shoulder_xy_radius_m": 0.5002181999851883,
+  "voxel_size_m": 0.025,
+  "occupied_voxels": 13707,
+  "occupied_voxels_first_half": 11516
+}

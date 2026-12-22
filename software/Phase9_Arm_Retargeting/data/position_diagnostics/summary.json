@@ -1,0 +1,97 @@
+{
+  "source_sha256": "30c175452c72177994cb9e2c4236651c8514a4378d91437775a908cf8bd043c5",
+  "urdf_sha256": "34e8e7aa7eabce6f145286f116d406adc608b6004893852aff707cd2c403becd",
+  "srdf_sha256": "eff81e76bb8cbbbbfa29251abb7274d658b3728c850ee7f2584290e870f276de",
+  "total_frames": 207,
+  "trusted_frames": 167,
+  "recovery_window_s": 0.2,
+  "low_target_speed_threshold_mm_s": 25.0,
+  "independent_static_pass_threshold_mm": 1.0,
+  "static_at_target_and_collision_free": 167,
+  "static_collision_witnesses": 0,
+  "same_step_collision_witnesses": 0,
+  "static_error": {
+    "frames": 167,
+    "p50_mm": 1.1011119882675087e-06,
+    "p95_mm": 0.00021199075022075545,
+    "max_mm": 0.0003725074987666949
+  },
+  "same_step_error": {
+    "frames": 167,
+    "p50_mm": 6.485174907866689,
+    "p95_mm": 35.26234335101963,
+    "max_mm": 40.799878967417115
+  },
+  "tracking_error_by_segment": {
+    "low_speed": {
+      "frames": 10,
+      "p50_mm": 0.0009557678271763883,
+      "p95_mm": 13.241795330473881,
+      "max_mm": 18.30156610028762,
+      "frames_at_step_limit": 2
+    },
+    "continuous_motion": {
+      "frames": 143,
+      "p50_mm": 4.472829435116308,
+      "p95_mm": 34.561995600064755,
+      "max_mm": 39.56853614120019,
+      "frames_at_step_limit": 87
+    },
+    "recovery": {
+      "frames": 14,
+      "p50_mm": 31.79516618834714,
+      "p95_mm": 37.508486471496305,
+      "max_mm": 40.799879018940615,
+      "frames_at_step_limit": 14
+    }
+  },
+  "tracking_error_at_step_limit": {
+    "frames": 103,
+    "p50_mm": 14.513304252379855,
+    "p95_mm": 36.293262326599546,
+    "max_mm": 40.799879018940615
+  },
+  "tracking_error_inside_step_limit": {
+    "frames": 64,
+    "p50_mm": 0.0023905053304783897,
+    "p95_mm": 0.008060188309924204,
+    "max_mm": 0.03765396938906215
+  },
+  "clip_max_target_rate_mm_s": 496.2591609861346,
+  "reacquisition_events": [
+    {
+      "start_s": 2.1,
+      "resume_s": 2.833,
+      "lost_frames": 22,
+      "resume_frame": 85,
+      "target_shift_across_gap_mm": 67.80911405586177,
+      "resume_frame_error_mm": 40.799879018940615
+    },
+    {
+      "start_s": 5.567,
+      "resume_s": 5.8,
+      "lost_frames": 7,
+      "resume_frame": 174,
+      "target_shift_across_gap_mm": 51.56367185677878,
+      "resume_frame_error_mm": 32.23838838964414
+    }
+  ],
+  "worst_frame": {
+    "frame_id": 85,
+    "time_s": 2.833,
+    "cohort": "recovery",
+    "tracking_error_mm": 40.799879018940615,
+    "static_error_mm": 0.00021152644423622853,
+    "static_in_self_collision": false,
+    "same_step_error_mm": 40.799878967417115,
+    "same_step_in_self_collision": false,
+    "target_rate_mm_s": null,
+    "archive_step_limit_active": true,
+    "axis_at_step_limit": [
+      "J1",
+      "J2",
+      "J4",
+      "J5"
+    ]
+  }
+}

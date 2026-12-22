@@ -1,0 +1,127 @@
+{
+  "fast_threshold_m_s": 0.7077921657845663,
+  "spike_candidates": [
+    {
+      "frame_id": 924,
+      "time_s": 30.834,
+      "stage": "circles",
+      "deviation_mm": 45.893853477451415,
+      "body_segment_outlier": false
+    }
+  ],
+  "fast_sustained_frame_ids": [
+    268,
+    269,
+    425,
+    426,
+    427,
+    467,
+    468,
+    469,
+    470,
+    471,
+    493,
+    786,
+    787,
+    788,
+    789,
+    824,
+    825,
+    826,
+    840,
+    841,
+    842,
+    843,
+    844,
+    878,
+    894,
+    895,
+    896,
+    897,
+    901,
+    902,
+    903,
+    904,
+    944,
+    945,
+    946,
+    947,
+    948,
+    954,
+    977,
+    978,
+    994,
+    995,
+    996,
+    997,
+    998,
+    999,
+    1000,
+    1004,
+    1005,
+    1119,
+    1143,
+    1144,
+    1171,
+    1172,
+    1193,
+    1197,
+    1198,
+    1219,
+    1220,
+    1221,
+    1222,
+    1223,
+    1224
+  ],
+  "recovery_frame_ids": [
+    859,
+    918,
+    967,
+    1022,
+    1045,
+    1103,
+    1169,
+    1216
+  ],
+  "baseline_segment_length_m": [
+    0.23071763190625233,
+    0.19824782539821534
+  ],
+  "frames": 1229,
+  "gate": {
+    "enabled": true,
+    "hints": "session_frames",
+    "torso_cache_budget_s": 0.3,
+    "torso_cache_max_shoulder_rotation_deg": 15.0,
+    "wrist_palm_margin_shoulder_widths": 0.12,
+    "wrist_reacquire_frames": 2,
+    "torso_cache_frames": 204
+  },
+  "counts_by_stage": {
+    "still": {
+      "calibrating": 31,
+      "torso_low_confidence": 4,
+      "tracking": 115
+    },
+    "lateral": {
+      "tracking": 180
+    },
+    "vertical": {
+      "tracking": 180
+    },
+    "depth": {
+      "tracking": 209
+    },
+    "circles": {
+      "tracking": 249,
+      "torso_low_confidence": 21
+    },
+    "occlusion": {
+      "tracking": 191,
+      "torso_low_confidence": 12,
+      "wrist_overlap": 33,
+      "wrist_reacquiring": 4
+    }
+  }
+}

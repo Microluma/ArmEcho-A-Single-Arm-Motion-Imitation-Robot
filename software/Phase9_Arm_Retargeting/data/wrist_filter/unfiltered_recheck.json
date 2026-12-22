@@ -1,0 +1,22 @@
+{
+  "urdf_sha256": "34e8e7aa7eabce6f145286f116d406adc608b6004893852aff707cd2c403becd",
+  "srdf_sha256": "eff81e76bb8cbbbbfa29251abb7274d658b3728c850ee7f2584290e870f276de",
+  "variants": {
+    "real-clean-original": {
+      "dense_states_checked": 4427,
+      "invalid_states": 0
+    },
+    "real-clean-half": {
+      "dense_states_checked": 7083,
+      "invalid_states": 0
+    },
+    "real-masked-original": {
+      "dense_states_checked": 4241,
+      "invalid_states": 0
+    },
+    "real-masked-half": {
+      "dense_states_checked": 6815,
+      "invalid_states": 0
+    }
+  }
+}

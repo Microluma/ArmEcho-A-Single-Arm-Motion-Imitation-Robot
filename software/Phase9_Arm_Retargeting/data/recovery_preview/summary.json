@@ -1,0 +1,184 @@
+{
+  "urdf_sha256": "34e8e7aa7eabce6f145286f116d406adc608b6004893852aff707cd2c403becd",
+  "srdf_sha256": "eff81e76bb8cbbbbfa29251abb7274d658b3728c850ee7f2584290e870f276de",
+  "source_sha256": "30c175452c72177994cb9e2c4236651c8514a4378d91437775a908cf8bd043c5",
+  "displacement_scale": 0.3,
+  "visual_step_limit_deg_per_s": 50,
+  "recovery_error_band_mm": 5.0,
+  "check_step_max_s": 0.01,
+  "check_step_max_deg": 0.1,
+  "variants": {
+    "direct": {
+      "raw_target_error": {
+        "frames": 167,
+        "p50_mm": 6.486739330930285,
+        "p95_mm": 35.2623434852275,
+        "max_mm": 40.799879018940615
+      },
+      "internal_target_error": {
+        "frames": 167,
+        "p50_mm": 6.486739330930285,
+        "p95_mm": 35.2623434852275,
+        "max_mm": 40.799879018940615
+      },
+      "first_0_20_s_recovery_error": {
+        "frames": 14,
+        "p50_mm": 31.79516618834714,
+        "p95_mm": 37.508486471496305,
+        "max_mm": 40.799879018940615
+      },
+      "max_joint_step_deg": 1.700000000000033,
+      "frames_at_step_limit": 103,
+      "trusted_frames": 167,
+      "dense_states_checked": 2323,
+      "dense_collision_states": 0,
+      "recovery_events": [
+        {
+          "source_time_s": 2.833,
+          "command_jump_from_held_mm": 59.03710083566132,
+          "raw_target_error_at_resume_mm": 40.799879018940615,
+          "first_joint_step_deg": 1.6500000000000177,
+          "first_time_within_5mm_s": 0.6669999999999998,
+          "initial_window_p95_mm": 37.96549850937347
+        },
+        {
+          "source_time_s": 5.8,
+          "command_jump_from_held_mm": 51.56531879797104,
+          "raw_target_error_at_resume_mm": 32.23838838964414,
+          "first_joint_step_deg": 1.6499997734947947,
+          "first_time_within_5mm_s": 0.9329999999999998,
+          "initial_window_p95_mm": 35.676531986037254
+        }
+      ]
+    },
+    "100ms": {
+      "raw_target_error": {
+        "frames": 167,
+        "p50_mm": 6.628422448781443,
+        "p95_mm": 39.82357715442498,
+        "max_mm": 59.03710083566133
+      },
+      "internal_target_error": {
+        "frames": 167,
+        "p50_mm": 6.48636314572787,
+        "p95_mm": 37.69131703775469,
+        "max_mm": 42.79029172356045
+      },
+      "first_0_20_s_recovery_error": {
+        "frames": 14,
+        "p50_mm": 37.02909897115556,
+        "p95_mm": 54.180624804555606,
+        "max_mm": 59.03710083566133
+      },
+      "max_joint_step_deg": 1.700000000000033,
+      "frames_at_step_limit": 102,
+      "trusted_frames": 167,
+      "dense_states_checked": 2325,
+      "dense_collision_states": 0,
+      "recovery_events": [
+        {
+          "source_time_s": 2.833,
+          "command_jump_from_held_mm": 6.206335383118183e-14,
+          "raw_target_error_at_resume_mm": 59.03710083566133,
+          "first_joint_step_deg": 0.0,
+          "first_time_within_5mm_s": 0.6999999999999997,
+          "initial_window_p95_mm": 55.963071549493236
+        },
+        {
+          "source_time_s": 5.8,
+          "command_jump_from_held_mm": 2.7755575615628914e-14,
+          "raw_target_error_at_resume_mm": 51.565599249344835,
+          "first_joint_step_deg": 0.0,
+          "first_time_within_5mm_s": 0.9670000000000005,
+          "initial_window_p95_mm": 48.305637917390115
+        }
+      ]
+    },
+    "200ms": {
+      "raw_target_error": {
+        "frames": 167,
+        "p50_mm": 6.62635968469735,
+        "p95_mm": 42.01444059924649,
+        "max_mm": 59.03710083566133
+      },
+      "internal_target_error": {
+        "frames": 167,
+        "p50_mm": 5.344832250476891,
+        "p95_mm": 37.59799573322103,
+        "max_mm": 42.777676196177254
+      },
+      "first_0_20_s_recovery_error": {
+        "frames": 14,
+        "p50_mm": 43.00384947839801,
+        "p95_mm": 57.564154722925714,
+        "max_mm": 59.03710083566133
+      },
+      "max_joint_step_deg": 1.700000000000033,
+      "frames_at_step_limit": 101,
+      "trusted_frames": 167,
+      "dense_states_checked": 2322,
+      "dense_collision_states": 0,
+      "recovery_events": [
+        {
+          "source_time_s": 2.833,
+          "command_jump_from_held_mm": 6.206335383118183e-14,
+          "raw_target_error_at_resume_mm": 59.03710083566133,
+          "first_joint_step_deg": 0.0,
+          "first_time_within_5mm_s": 0.6999999999999997,
+          "initial_window_p95_mm": 58.35727955286028
+        },
+        {
+          "source_time_s": 5.8,
+          "command_jump_from_held_mm": 1.2719202621569003e-13,
+          "raw_target_error_at_resume_mm": 51.565098761563895,
+          "first_joint_step_deg": 0.0,
+          "first_time_within_5mm_s": 0.9670000000000005,
+          "initial_window_p95_mm": 50.16632347085314
+        }
+      ]
+    },
+    "300ms": {
+      "raw_target_error": {
+        "frames": 167,
+        "p50_mm": 6.9479054589422775,
+        "p95_mm": 46.16519838870128,
+        "max_mm": 59.42338463994681
+      },
+      "internal_target_error": {
+        "frames": 167,
+        "p50_mm": 4.472829435116308,
+        "p95_mm": 38.03514829592653,
+        "max_mm": 43.27521936895169
+      },
+      "first_0_20_s_recovery_error": {
+        "frames": 14,
+        "p50_mm": 48.906924006180574,
+        "p95_mm": 59.2672152413351,
+        "max_mm": 59.42338463994681
+      },
+      "max_joint_step_deg": 1.700000000000033,
+      "frames_at_step_limit": 100,
+      "trusted_frames": 167,
+      "dense_states_checked": 2325,
+      "dense_collision_states": 0,
+      "recovery_events": [
+        {
+          "source_time_s": 2.833,
+          "command_jump_from_held_mm": 6.206335383118183e-14,
+          "raw_target_error_at_resume_mm": 59.03710083566133,
+          "first_joint_step_deg": 0.0,
+          "first_time_within_5mm_s": 0.6999999999999997,
+          "initial_window_p95_mm": 59.35130645597218
+        },
+        {
+          "source_time_s": 5.8,
+          "command_jump_from_held_mm": 1.570092458683775e-13,
+          "raw_target_error_at_resume_mm": 51.56493549389708,
+          "first_joint_step_deg": 0.0,
+          "first_time_within_5mm_s": 0.9670000000000005,
+          "initial_window_p95_mm": 51.39122110214555
+        }
+      ]
+    }
+  }
+}

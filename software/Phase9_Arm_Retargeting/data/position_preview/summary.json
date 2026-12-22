@@ -1,0 +1,58 @@
+{
+  "urdf_sha256": "34e8e7aa7eabce6f145286f116d406adc608b6004893852aff707cd2c403becd",
+  "srdf_sha256": "eff81e76bb8cbbbbfa29251abb7274d658b3728c850ee7f2584290e870f276de",
+  "reference_q_deg": [
+    -10,
+    5,
+    -25,
+    25,
+    15
+  ],
+  "displacement_scale": 0.3,
+  "side": "right",
+  "confidence_threshold": 0.6,
+  "neutral_frames": 12,
+  "visual_step_limit_deg_per_s": 50,
+  "joint_limit_margin_deg": 3,
+  "posture_weight_m_per_rad": 0.006,
+  "source_sha256": "30c175452c72177994cb9e2c4236651c8514a4378d91437775a908cf8bd043c5",
+  "check_step_max_s": 0.01,
+  "check_step_max_deg": 0.1,
+  "preview_reference_tcp_shoulder_mm": [
+    236.0896128813898,
+    174.61632792245558,
+    317.58587945855135
+  ],
+  "frames": 207,
+  "status_counts": {
+    "calibrating": 11,
+    "tracking": 167,
+    "arm_low_confidence": 29
+  },
+  "position_error_mm": {
+    "rms": 17.185786939769187,
+    "p50": 6.486739330930285,
+    "p95": 35.2623434852275,
+    "max": 40.799879018940615,
+    "max_time_s": 2.833
+  },
+  "max_joint_step_deg_by_axis": [
+    1.6999999999999975,
+    1.6999999999999722,
+    1.7000000000000313,
+    1.700000000000033,
+    1.7000000000000313
+  ],
+  "max_preview_rate_deg_s_by_axis": [
+    49.999999999999964,
+    49.99999999999998,
+    49.99999999999995,
+    50.0,
+    50.0
+  ],
+  "step_bound_active_frames": 103,
+  "minimum_provisional_joint_limit_margin_deg": 21.89047652308964,
+  "min_position_sigma_m_per_rad": 0.030800168519326578,
+  "dense_states_checked": 2323,
+  "dense_collision_states": 0
+}

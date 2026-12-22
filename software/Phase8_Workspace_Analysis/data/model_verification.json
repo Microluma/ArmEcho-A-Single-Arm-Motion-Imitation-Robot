@@ -1,0 +1,418 @@
+{
+  "phase": "8.1",
+  "status": "passed",
+  "scope": "digital model with provisional limits",
+  "ros_distro": "jazzy",
+  "ros_domain_id": "82",
+  "packages": {
+    "arm5dof_description": "/home/rog/newworkspace/机械臂自制/software/ros2_ws/install/arm5dof_description/share/arm5dof_description",
+    "arm5dof_moveit_config": "/home/rog/newworkspace/机械臂自制/software/ros2_ws/install/arm5dof_moveit_config/share/arm5dof_moveit_config"
+  },
+  "nodes": [
+    "/joint_state_publisher",
+    "/move_group",
+    "/move_group/moveit",
+    "/move_group_private_94406673109840",
+    "/moveit_3310696182",
+    "/moveit_simple_controller_manager",
+    "/phase8_verify_models",
+    "/robot_state_publisher",
+    "/transform_listener_impl_55dcc438e3d0"
+  ],
+  "base_frame": "CS_SHOULDER_J1",
+  "tf_root": "base_link",
+  "tcp_frame": "tcp",
+  "urdf_chain": [
+    "base_link",
+    "link1",
+    "link2",
+    "link3",
+    "link4",
+    "link5",
+    "tool0",
+    "tcp"
+  ],
+  "tool_to_tcp_xyz_m": [
+    -0.024153368992665295,
+    -0.029115171516371403,
+    0.08699488809048742
+  ],
+  "sha256": {
+    "robot_geometry.yaml": "0d9cfbdbcc1615d36a824779148dc726221c2d3928ff0b53d8d03657f535a6d7",
+    "ros2_ws/src/arm5dof_description/urdf/arm_5dof.urdf": "34e8e7aa7eabce6f145286f116d406adc608b6004893852aff707cd2c403becd",
+    "ros2_ws/src/arm5dof_moveit_config/config/joint_limits_simulation.yaml": "54b5d77c5ca31ac2592d34d59948a18830e2a660b58d69227645651c5c5199db"
+  },
+  "tolerances": {
+    "position_m": 1e-08,
+    "angle_rad": 1e-08
+  },
+  "joints": [
+    {
+      "joint": "J1",
+      "parent": "base_link",
+      "child": "link1",
+      "origin_xyz_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "origin_rpy_rad": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "axis_local": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "axis_base": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "axis_line_error_m": 0.0,
+      "axis_angle_error_rad": 0.0,
+      "urdf_limits": {
+        "lower": -3.14159265359,
+        "upper": 3.14159265359,
+        "velocity": 1.0,
+        "effort": 10.0
+      },
+      "simulation_limits_deg": [
+        -90,
+        90
+      ],
+      "simulation_limits_rad": [
+        -1.570796326795,
+        1.570796326795
+      ]
+    },
+    {
+      "joint": "J2",
+      "parent": "link1",
+      "child": "link2",
+      "origin_xyz_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "origin_rpy_rad": [
+        1.57079632679,
+        -0.0,
+        1.57079632679
+      ],
+      "axis_local": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "axis_base": [
+        1.0,
+        -4.896583138958022e-12,
+        4.896583138958022e-12
+      ],
+      "axis_line_error_m": 0.0,
+      "axis_angle_error_rad": 6.924814284401856e-12,
+      "urdf_limits": {
+        "lower": -3.14159265359,
+        "upper": 3.14159265359,
+        "velocity": 1.0,
+        "effort": 10.0
+      },
+      "simulation_limits_deg": [
+        -50,
+        90
+      ],
+      "simulation_limits_rad": [
+        -0.872664625997,
+        1.570796326795
+      ]
+    },
+    {
+      "joint": "J3",
+      "parent": "link2",
+      "child": "link3",
+      "origin_xyz_m": [
+        0.195334332837,
+        0.14788880159,
+        0.0005
+      ],
+      "origin_rpy_rad": [
+        -2.49349019686,
+        -1.57079632679,
+        0.0
+      ],
+      "axis_local": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "axis_base": [
+        -2.9559961242300274e-12,
+        0.7972307320340528,
+        0.6036747136500322
+      ],
+      "axis_line_error_m": 2.5450013974461846e-13,
+      "axis_angle_error_rad": 4.563875729518614e-12,
+      "urdf_limits": {
+        "lower": -3.14159265359,
+        "upper": 3.14159265359,
+        "velocity": 1.0,
+        "effort": 10.0
+      },
+      "simulation_limits_deg": [
+        -90,
+        90
+      ],
+      "simulation_limits_rad": [
+        -1.570796326795,
+        1.570796326795
+      ]
+    },
+    {
+      "joint": "J4",
+      "parent": "link3",
+      "child": "link4",
+      "origin_xyz_m": [
+        1.68736567238e-06,
+        -1.57585336724e-07,
+        2.77555756156e-17
+      ],
+      "origin_rpy_rad": [
+        -1.57097835346,
+        -1.69997130339e-05,
+        -0.0931212284066
+      ],
+      "axis_local": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "axis_base": [
+        0.09298670385588938,
+        0.6009140754253051,
+        -0.7938864823523376
+      ],
+      "axis_line_error_m": 5.762526596194162e-13,
+      "axis_angle_error_rad": 7.258287318444956e-12,
+      "urdf_limits": {
+        "lower": -3.14159265359,
+        "upper": 3.14159265359,
+        "velocity": 1.0,
+        "effort": 10.0
+      },
+      "simulation_limits_deg": [
+        -75,
+        60
+      ],
+      "simulation_limits_rad": [
+        -1.308996938996,
+        1.047197551197
+      ]
+    },
+    {
+      "joint": "J5",
+      "parent": "link4",
+      "child": "link5",
+      "origin_xyz_m": [
+        0.0784902181199,
+        -0.145587010224,
+        -1.97327510952e-05
+      ],
+      "origin_rpy_rad": [
+        -1.57066127133,
+        -0.523690317754,
+        -2.64734195627
+      ],
+      "axis_local": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "axis_base": [
+        0.4723869359093876,
+        0.6753383602263433,
+        0.5663644427300624
+      ],
+      "axis_line_error_m": 5.682294415280485e-13,
+      "axis_angle_error_rad": 4.8887368093300914e-12,
+      "urdf_limits": {
+        "lower": -3.14159265359,
+        "upper": 3.14159265359,
+        "velocity": 1.0,
+        "effort": 10.0
+      },
+      "simulation_limits_deg": [
+        -90,
+        90
+      ],
+      "simulation_limits_rad": [
+        -1.570796326795,
+        1.570796326795
+      ]
+    }
+  ],
+  "fk_samples": [
+    {
+      "joint_deg": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "poe_tcp_m": [
+        0.15206,
+        0.35847,
+        0.27259
+      ],
+      "tf_tcp_m": [
+        0.15205999999995476,
+        0.3584700000003472,
+        0.2725899999993898
+      ],
+      "poe_tcp_z": [
+        0.4723869359079556,
+        0.6753383602239683,
+        0.5663644427340884
+      ],
+      "tf_tcp_z": [
+        0.4723869359093873,
+        0.6753383602263433,
+        0.5663644427300626
+      ],
+      "position_error_m": 7.034837873807132e-13,
+      "axis_error_rad": 4.8884496306599846e-12,
+      "rotation_error_rad": 8.050218057426733e-12
+    },
+    {
+      "joint_deg": [
+        20,
+        15,
+        10,
+        25,
+        -20
+      ],
+      "poe_tcp_m": [
+        0.12949314687718186,
+        0.30139448435560173,
+        0.27708896269048855
+      ],
+      "tf_tcp_m": [
+        0.12949314687666513,
+        0.30139448435558036,
+        0.27708896269085903
+      ],
+      "poe_tcp_z": [
+        0.6080457025062247,
+        0.6664748329751624,
+        0.43138349606172993
+      ],
+      "tf_tcp_z": [
+        0.6080457025054402,
+        0.6664748329766914,
+        0.43138349606047394
+      ],
+      "position_error_m": 6.361749239550592e-13,
+      "axis_error_rad": 2.1285578802968458e-12,
+      "rotation_error_rad": 8.098779941097267e-12
+    },
+    {
+      "joint_deg": [
+        -25,
+        -25,
+        20,
+        -35,
+        30
+      ],
+      "poe_tcp_m": [
+        0.19743619619115493,
+        0.4518962056807058,
+        0.07851136799397924
+      ],
+      "tf_tcp_m": [
+        0.1974361961919404,
+        0.4518962056801888,
+        0.07851136799220111
+      ],
+      "poe_tcp_z": [
+        0.30574499522260956,
+        0.9220759569068702,
+        0.2372676286192572
+      ],
+      "tf_tcp_z": [
+        0.30574499522631193,
+        0.9220759569078506,
+        0.23726762861067707
+      ],
+      "position_error_m": 2.0114716471771923e-12,
+      "axis_error_rad": 9.396139340355706e-12,
+      "rotation_error_rad": 9.646361634155519e-12
+    },
+    {
+      "joint_deg": [
+        15,
+        -18,
+        -20,
+        10,
+        40
+      ],
+      "poe_tcp_m": [
+        0.06176433867353938,
+        0.4237038137066657,
+        0.1825116096503875
+      ],
+      "tf_tcp_m": [
+        0.061764338674521226,
+        0.4237038137067981,
+        0.1825116096498351
+      ],
+      "poe_tcp_z": [
+        0.37209492483018825,
+        0.777095169416822,
+        0.5076105442016119
+      ],
+      "tf_tcp_z": [
+        0.3720949248332447,
+        0.7770951694172419,
+        0.5076105441987298
+      ],
+      "position_error_m": 1.134335857517447e-12,
+      "axis_error_rad": 4.221924028366544e-12,
+      "rotation_error_rad": 7.459036925309425e-12
+    },
+    {
+      "joint_deg": [
+        -55,
+        64,
+        -38,
+        -48,
+        -60
+      ],
+      "poe_tcp_m": [
+        -0.09345708084092161,
+        0.005263803657793217,
+        0.4874476258194697
+      ],
+      "tf_tcp_m": [
+        -0.0934570808415465,
+        0.005263803661191918,
+        0.48744762581892376
+      ],
+      "poe_tcp_z": [
+        -0.10340057394359291,
+        0.2263610859633619,
+        0.9685396120291739
+      ],
+      "tf_tcp_z": [
+        -0.10340057394223577,
+        0.22636108596811325,
+        0.9685396120282087
+      ],
+      "position_error_m": 3.4985313607359065e-12,
+      "axis_error_rad": 5.034736415563832e-12,
+      "rotation_error_rad": 5.207130418054501e-12
+    }
+  ]
+}

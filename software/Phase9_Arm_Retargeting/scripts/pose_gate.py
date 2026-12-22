@@ -1,0 +1,202 @@
+"""Shared Phase 9 tracking gate: torso short-term cache + independent wrist check.
+
+This is the default tracking layer for the video-driven position preview
+(`analyze_validation_session.py` -> `validate_local_position.py` and
+`solve_position_preview.py`). Parameters are the ones validated in the
+local-recording A/B (`assets/local_validation_01/hip_recovery/report.md`):
+
+* torso: when a hip landmark drops below the confidence threshold while both
+  shoulders remain valid, reuse the last valid torso basis for at most
+  0.30 s, and stop if the shoulder axis rotates more than 15 deg;
+* wrist: judge the tracked wrist independently of the torso -- landmark
+  confidence plus a 2D palm-region test built from the opposite wrist and the
+  hand landmarks (image tolerance = 12 % of shoulder width); resuming needs two
+  consecutive clean frames.
+
+Without `image_xy` / hand landmarks in the input (e.g. the archived public
+recording), the 2D wrist test degrades to the plain confidence check and only
+the torso cache is active. With both switches off the result matches the
+pre-gate `DiagnosticPreview` behaviour exactly.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from human_arm import DiagnosticPreview, measure_arm, normed
+
+CONFIDENCE = .60
+NEUTRAL_FRAMES = 12
+MAX_CACHE_S = .30
+MAX_SHOULDER_DRIFT_DEG = 15.
+MAX_PALM_DISTANCE = .12
+CLEAN_FRAMES = 2
+
+
+def reliable(landmarks, name, confidence=CONFIDENCE):
+    point = landmarks.get(name)
+    return point is not None and min(point["visibility"], point["presence"]) >= confidence
+
+
+def camera_point(landmarks, name):
+    return np.asarray(landmarks[name]["xyz_m"], dtype=float)
+
+
+def shoulders(landmarks, confidence=CONFIDENCE):
+    """Unit shoulder-line direction (left -> right), or None when unreliable."""
+    names = ("left_shoulder", "right_shoulder")
+    if not all(reliable(landmarks, name, confidence) for name in names):
+        return None
+    try:
+        return normed(camera_point(landmarks, "right_shoulder") - camera_point(landmarks, "left_shoulder"), .05)
+    except ValueError:
+        return None
+
+
+def wrist_landmark_names(side="right"):
+    """Tracked wrist plus the opposite hand landmarks used for the overlap test."""
+    other = "left" if side == "right" else "right"
+    return (f"{side}_wrist", f"{other}_wrist", f"{other}_index", f"{other}_pinky", f"{other}_thumb")
+
+
+def image_wrist_status(landmarks, scale, *, side="right", confidence=CONFIDENCE,
+                       palm_margin=MAX_PALM_DISTANCE):
+    """Confidence + 2D palm-overlap judgement for the tracked wrist."""
+    tracked, *other = wrist_landmark_names(side)
+    if not reliable(landmarks, tracked, confidence):
+        return "wrist_low_confidence"
+    available = [name for name in other if reliable(landmarks, name, confidence)]
+    if (len(available) < 3 or scale is None or shoulders(landmarks, confidence) is None
+            or any("image_xy" not in landmarks[name]
+                   for name in (tracked, *available, "left_shoulder", "right_shoulder"))):
+        return "visible"
+    import cv2  # local import: the 2D test is optional, the rest needs no OpenCV
+
+    def image_xy(name):
+        return np.asarray(landmarks[name]["image_xy"], dtype=np.float32) * scale
+
+    width = np.linalg.norm(image_xy("right_shoulder") - image_xy("left_shoulder"))
+    if width < 1:
+        return "visible"
+    polygon = cv2.convexHull(np.stack([image_xy(name) for name in available]))
+    if cv2.contourArea(polygon) < 1:
+        return "visible"
+    distance = cv2.pointPolygonTest(polygon, tuple(map(float, image_xy(tracked))), True)
+    return "wrist_overlap" if distance >= -palm_margin * width else "visible"
+
+
+def has_hand_hints(hints, side="right"):
+    """True when the hint records carry 2D hand detail for the palm-overlap test."""
+    other = "left" if side == "right" else "right"
+    needed = (f"{other}_index", f"{other}_pinky", f"{other}_thumb")
+    for hint in list(hints)[:50]:
+        landmarks = hint["landmarks"]
+        tracked = landmarks.get(f"{side}_wrist")
+        if tracked is not None and "image_xy" in tracked and all(name in landmarks for name in needed):
+            return True
+    return False
+
+
+def track_signals(frames, hints, t, image_scale=None, *, side="right", confidence=CONFIDENCE,
+                  neutral_frames=NEUTRAL_FRAMES, max_cache_s=MAX_CACHE_S,
+                  max_shoulder_rotation_deg=MAX_SHOULDER_DRIFT_DEG,
+                  palm_margin=MAX_PALM_DISTANCE, clean_frames=CLEAN_FRAMES,
+                  torso_cache=True, wrist_gate=True):
+    """Track the wrist displacement through the torso cache and wrist gate.
+
+    ``frames`` are the original pose records, ``hints`` are records that may
+    carry extra landmarks / ``image_xy`` (pass the same list for plain input).
+    Returns a dict of per-frame arrays: signal (N,3, NaN when not tracking),
+    status, torso, wrist, segments (N,2,3 direction of upper arm / forearm in
+    the torso basis), lengths (N,2, metres) and quality (wrist confidence).
+    """
+    frames = list(frames)
+    hints = list(hints)
+    t = np.asarray(t, dtype=float).reshape(-1)
+    if not (len(frames) == len(hints) == len(t)):
+        raise ValueError("frames, hints and timestamps must have the same length")
+    count = len(t)
+    signal = np.full((count, 3), np.nan)
+    segments = np.full((count, 2, 3), np.nan)
+    lengths = np.full((count, 2), np.nan)
+    quality = np.zeros(count)
+    state, torso_state, wrist_state = [], [], []
+    normal = DiagnosticPreview(neutral_frames)
+    last_basis = last_shoulder = None
+    last_time = -np.inf
+    # The plain confidence path has no occlusion episode to recover from, so the
+    # palm-overlap gate is only engaged when the hints actually carry hand detail.
+    wrist_gate = wrist_gate and has_hand_hints(hints, side)
+    clean_after_block = clean_frames
+    tracked_wrist = f"{side}_wrist"
+
+    for i, (frame, hint) in enumerate(zip(frames, hints, strict=True)):
+        points = hint["landmarks"]
+        wrist = frame["landmarks"].get(tracked_wrist)
+        quality[i] = min(wrist["presence"], wrist["visibility"]) if wrist else 0.
+        arm = measure_arm(frame, side, confidence)
+        current_shoulder = shoulders(points, confidence)
+        torso = arm["status"]
+        if (current_shoulder is not None and torso != "torso_degenerate"
+                and all(reliable(points, name, confidence) for name in ("left_hip", "right_hip"))):
+            shoulder_center = (camera_point(points, "left_shoulder") + camera_point(points, "right_shoulder")) / 2
+            hip_center = (camera_point(points, "left_hip") + camera_point(points, "right_hip")) / 2
+            up = shoulder_center - hip_center
+            up = normed(up - (up @ current_shoulder) * current_shoulder, .05)
+            last_basis = np.column_stack([current_shoulder, np.cross(up, current_shoulder), up])
+            last_shoulder, last_time = current_shoulder, t[i]
+            torso = "torso_current"
+        elif (torso_cache and normal.reference is not None and torso == "torso_low_confidence"
+              and last_basis is not None and current_shoulder is not None
+              and t[i] - last_time <= max_cache_s
+              and current_shoulder @ last_shoulder >= np.cos(np.deg2rad(max_shoulder_rotation_deg))):
+            torso = "torso_cached"
+            if all(reliable(points, name, confidence) for name in (f"{side}_elbow", f"{side}_wrist")):
+                delta = camera_point(points, f"{side}_wrist") - camera_point(points, f"{side}_shoulder")
+                arm = {"status": "visible", "shoulder_to_wrist_m": delta @ last_basis}
+            else:
+                arm = {"status": "arm_low_confidence"}
+
+        wrist_status = (image_wrist_status(points, image_scale, side=side, confidence=confidence,
+                                           palm_margin=palm_margin)
+                        if wrist_gate else "visible")
+        if wrist_status != "visible":
+            clean_after_block = 0
+        else:
+            clean_after_block += 1
+            if clean_after_block < clean_frames:
+                wrist_status = "wrist_reacquiring"
+        if normal.reference is not None and wrist_status != "visible":
+            arm = {"status": wrist_status}
+
+        if arm["status"] == "visible" and last_basis is not None:
+            shoulder = camera_point(points, f"{side}_shoulder")
+            elbow = camera_point(points, f"{side}_elbow")
+            wrist_point = camera_point(points, f"{side}_wrist")
+            upper, forearm = elbow - shoulder, wrist_point - elbow
+            segments[i] = np.stack([normed(upper @ last_basis), normed(forearm @ last_basis)])
+            lengths[i] = [np.linalg.norm(upper), np.linalg.norm(forearm)]
+
+        target = normal.update(arm)
+        state.append(target["status"])
+        torso_state.append(torso)
+        wrist_state.append(wrist_status)
+        if target["displacement_m"] is not None:
+            signal[i] = target["displacement_m"]
+
+    return {
+        "signal": signal,
+        "status": np.asarray(state),
+        "torso": np.asarray(torso_state),
+        "wrist": np.asarray(wrist_state),
+        "segments": segments,
+        "lengths": lengths,
+        "quality": quality,
+    }
+
+
+def new_signals(frames, hints, t, image_scale=None, **kwargs):
+    """Backward-compatible 5-tuple view: signal, status, torso, wrist, segments."""
+    tracked = track_signals(frames, hints, t, image_scale, **kwargs)
+    return (tracked["signal"], tracked["status"], tracked["torso"], tracked["wrist"],
+            tracked["segments"])

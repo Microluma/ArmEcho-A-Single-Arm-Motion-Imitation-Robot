@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# ROS 2 build outputs
+software/ros2_ws/build/
+software/ros2_ws/install/
+software/ros2_ws/log/
+
+# Local-only engineering sources (not published)
+01_CAD/
+04_归档/
+
+# Large or personal Phase 9 assets (kept out of git)
+software/Phase9_Arm_Retargeting/assets/local_validation_01/
+software/Phase9_Arm_Retargeting/assets/rerun_20261222_posture/
+**/video_bone_comparison.mp4
+software/Phase9_Arm_Retargeting/assets/local_validation_01_gate/original.avi
+
+# OS / editors
+.DS_Store
+Thumbs.db
+*.swp

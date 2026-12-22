@@ -1,0 +1,20 @@
+samples: 100000
+sobol_seed: 8
+voxel_m: 0.025
+upright_display:
+  # display_world -> base_link static TF in the existing display.launch.py.
+  rpy_rad: [-1.570796326795, -0.0850087671, 0]
+  xyz_m: [0, 0.1565, 1.24]
+orientation:
+  cone_half_angle_deg: 10
+  ik_targets_per_direction: 6
+  directions_display_world:
+    downward: [0, 0, -1]
+    horizontal: [0, 1, 0]
+task_jacobian:
+  characteristic_length_m: 0.10
+  near_singular_ratio: 0.01
+  numerical_rank_ratio: 1.0e-8
+grasp_screen:
+  min_supporting_poses_per_voxel: 3
+  min_joint_limit_margin_deg: 3

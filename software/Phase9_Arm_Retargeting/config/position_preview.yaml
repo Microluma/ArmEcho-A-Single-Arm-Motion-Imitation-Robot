@@ -1,0 +1,8 @@
+reference_q_deg: [-10, 5, -25, 25, 15]
+displacement_scale: 0.30
+side: right
+confidence_threshold: 0.60
+neutral_frames: 12
+visual_step_limit_deg_per_s: 50
+joint_limit_margin_deg: 3
+posture_weight_m_per_rad: 0.006

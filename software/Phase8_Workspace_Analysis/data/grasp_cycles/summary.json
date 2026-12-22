@@ -1,0 +1,322 @@
+{
+  "urdf_sha256": "34e8e7aa7eabce6f145286f116d406adc608b6004893852aff707cd2c403becd",
+  "srdf_sha256": "eff81e76bb8cbbbbfa29251abb7274d658b3728c850ee7f2584290e870f276de",
+  "planner": "OMPL RRTConnect, MoveIt 2, empty planning scene",
+  "check_step_max_deg": 0.1,
+  "check_step_max_s": 0.01,
+  "characteristic_length_m": 0.1,
+  "near_condition_threshold": 100.0,
+  "phases": [
+    "outbound",
+    "approach",
+    "reach",
+    "retreat",
+    "return"
+  ],
+  "scenarios": {
+    "downward": {
+      "sample_id": 93204,
+      "voxel_id": [
+        -6,
+        15,
+        6
+      ],
+      "target_shoulder_mm": [
+        -149.1722045800387,
+        386.48783999832426,
+        157.36982773726874
+      ],
+      "target_display_world_mm": [
+        -115.81823514043876,
+        313.8698277372287,
+        842.2421169922513
+      ],
+      "tool_axis_display_world": [
+        0.0,
+        -6.985259655936863e-17,
+        -0.9999999999999999
+      ],
+      "tool_axis_requested_deviation_deg": 0.0,
+      "reach_target_error_mm": 0.00038449607816280464,
+      "phases": {
+        "outbound": {
+          "duration_s": 19.699604698999998,
+          "checked_states": 2049,
+          "collision_states": 0,
+          "near_states": 368,
+          "start_condition": 116.98291255724617,
+          "end_condition": 59.154993006519845,
+          "max_condition": 116.98291255724617,
+          "min_sigma_m_per_rad": 0.004500180316549102,
+          "min_joint_limit_margin_deg": 21.12875516058533,
+          "endpoint_adjustment_rad": 7.757522356710567e-07,
+          "threshold_crossings": [
+            {
+              "kind": "exit",
+              "time_s": 3.4767218912898743,
+              "sample_bracket_s": [
+                3.4727272727272727,
+                3.481818181818182
+              ],
+              "time_before_segment_end_s": 16.222882807710125,
+              "q_deg": [
+                9.243876832674447,
+                2.6315153349200293,
+                6.54674767937965,
+                6.532767206040877,
+                2.295310548647356
+              ],
+              "tcp_shoulder_mm": [
+                115.58811212272826,
+                367.1799123876422,
+                262.3976805298314
+              ],
+              "tcp_display_world_mm": [
+                146.34664659000248,
+                418.8976805297935,
+                883.9601725129984
+              ],
+              "cycle_time_s": 3.4767218912898743
+            }
+          ]
+        },
+        "approach": {
+          "duration_s": 11.216209301000001,
+          "samples": 1174,
+          "collision_samples": 0,
+          "near_samples": 0,
+          "max_condition": 59.154993006519845,
+          "min_sigma_m_per_rad": 0.008211026815514888,
+          "max_tcp_line_error_mm": 0.29329971546411115,
+          "max_nominal_axis_error_deg": 0.01873772177935176,
+          "max_selected_axis_error_deg": 0.01873772177935176,
+          "min_limit_margin_deg": 21.12875516058533,
+          "start_offset_mm": 50.00000015328215,
+          "end_offset_mm": 19.99977597445583
+        },
+        "reach": {
+          "duration_s": 8.012669841000001,
+          "samples": 842,
+          "collision_samples": 0,
+          "near_samples": 0,
+          "max_condition": 40.18609563015626,
+          "min_sigma_m_per_rad": 0.012334008646938045,
+          "max_tcp_line_error_mm": 0.3000033845615911,
+          "max_nominal_axis_error_deg": 0.01149129896344182,
+          "max_selected_axis_error_deg": 0.01149129896344182,
+          "min_limit_margin_deg": 28.41772730905588,
+          "start_offset_mm": 19.999775974455826,
+          "end_offset_mm": 0.00014381582493854528
+        },
+        "retreat": {
+          "duration_s": 19.228874975,
+          "samples": 2000,
+          "collision_samples": 0,
+          "near_samples": 0,
+          "max_condition": 59.154986162545896,
+          "min_sigma_m_per_rad": 0.008211028445291106,
+          "max_tcp_line_error_mm": 0.3003812512069287,
+          "max_nominal_axis_error_deg": 0.018727075768537993,
+          "max_selected_axis_error_deg": 0.018727075768537993,
+          "min_limit_margin_deg": 21.128783292054408,
+          "start_offset_mm": 0.00014381582499385596,
+          "end_offset_mm": 49.999981841516544
+        },
+        "return": {
+          "duration_s": 19.699592694,
+          "checked_states": 2049,
+          "collision_states": 0,
+          "near_states": 369,
+          "start_condition": 59.15498616254581,
+          "end_condition": 116.98291255724617,
+          "max_condition": 116.98291255724617,
+          "min_sigma_m_per_rad": 0.004500180316549102,
+          "min_joint_limit_margin_deg": 21.128783292054408,
+          "endpoint_adjustment_rad": 9.922361122343706e-07,
+          "threshold_crossings": [
+            {
+              "kind": "enter",
+              "time_s": 16.22283680133591,
+              "sample_bracket_s": [
+                16.21818181818182,
+                16.227272727272727
+              ],
+              "time_before_segment_end_s": 3.476755892664091,
+              "q_deg": [
+                9.244017713935445,
+                2.631578319667207,
+                6.546789531245851,
+                6.532840354310897,
+                2.2952966796745082
+              ],
+              "tcp_shoulder_mm": [
+                115.58749618168778,
+                367.1798570582534,
+                262.3978217271687
+              ],
+              "tcp_display_world_mm": [
+                146.3460281753479,
+                418.89782172713075,
+                883.9601753452413
+              ],
+              "cycle_time_s": 74.38019561733591
+            }
+          ]
+        }
+      },
+      "cycle_duration_s": 77.85695151
+    },
+    "horizontal": {
+      "sample_id": 24438,
+      "voxel_id": [
+        4,
+        5,
+        17
+      ],
+      "target_shoulder_mm": [
+        102.65344309066698,
+        142.92695035356957,
+        434.3283282343278
+      ],
+      "target_display_world_mm": [
+        114.41816976359786,
+        590.828328234313,
+        1106.3051050200424
+      ],
+      "tool_axis_display_world": [
+        -1.4716685026472768e-17,
+        1.0,
+        6.985259655936863e-17
+      ],
+      "tool_axis_requested_deviation_deg": 0.0,
+      "reach_target_error_mm": 0.00019078687531475075,
+      "phases": {
+        "outbound": {
+          "duration_s": 30.058601856,
+          "checked_states": 3147,
+          "collision_states": 0,
+          "near_states": 642,
+          "start_condition": 116.98291255724617,
+          "end_condition": 62.042000367786976,
+          "max_condition": 116.98291255724617,
+          "min_sigma_m_per_rad": 0.004500180316549102,
+          "min_joint_limit_margin_deg": 5.320836129410508,
+          "endpoint_adjustment_rad": 9.401974337963637e-07,
+          "threshold_crossings": [
+            {
+              "kind": "exit",
+              "time_s": 6.092069981374829,
+              "sample_bracket_s": [
+                6.09,
+                6.1
+              ],
+              "time_before_segment_end_s": 23.96653187462517,
+              "q_deg": [
+                -5.693561322463747,
+                -0.8988723007962254,
+                -16.736297677640405,
+                5.75003933927402,
+                2.5151749167810897
+              ],
+              "tcp_shoulder_mm": [
+                194.85211131895898,
+                302.8874254033755,
+                297.45389584583245
+              ],
+              "tcp_display_world_mm": [
+                219.86557315911153,
+                453.953895845801,
+                954.7505171041053
+              ],
+              "cycle_time_s": 6.092069981374829
+            }
+          ]
+        },
+        "approach": {
+          "duration_s": 15.112800484000001,
+          "samples": 1572,
+          "collision_samples": 0,
+          "near_samples": 0,
+          "max_condition": 62.042000367786976,
+          "min_sigma_m_per_rad": 0.00803802140276378,
+          "max_tcp_line_error_mm": 0.24516276358933234,
+          "max_nominal_axis_error_deg": 4.6463614813471745e-05,
+          "max_selected_axis_error_deg": 4.6463614813471745e-05,
+          "min_limit_margin_deg": 5.317370685415992,
+          "start_offset_mm": 49.999999437814026,
+          "end_offset_mm": 20.000066648522164
+        },
+        "reach": {
+          "duration_s": 11.468272453,
+          "samples": 1202,
+          "collision_samples": 0,
+          "near_samples": 0,
+          "max_condition": 45.439694609084896,
+          "min_sigma_m_per_rad": 0.012012546758030889,
+          "max_tcp_line_error_mm": 0.38746232188671653,
+          "max_nominal_axis_error_deg": 3.5984916387424046e-05,
+          "max_selected_axis_error_deg": 3.5984916387424046e-05,
+          "min_limit_margin_deg": 5.313892711533919,
+          "start_offset_mm": 20.000066648522164,
+          "end_offset_mm": -6.655245471389351e-05
+        },
+        "retreat": {
+          "duration_s": 26.581089103000004,
+          "samples": 2781,
+          "collision_samples": 0,
+          "near_samples": 0,
+          "max_condition": 62.042088312271176,
+          "min_sigma_m_per_rad": 0.008038011361544336,
+          "max_tcp_line_error_mm": 0.38750424430069147,
+          "max_nominal_axis_error_deg": 9.033119176051445e-05,
+          "max_selected_axis_error_deg": 9.033119176051445e-05,
+          "min_limit_margin_deg": 5.313892711533919,
+          "start_offset_mm": -6.655245471389351e-05,
+          "end_offset_mm": 50.00014258093927
+        },
+        "return": {
+          "duration_s": 30.058617338,
+          "checked_states": 3147,
+          "collision_states": 0,
+          "near_states": 646,
+          "start_condition": 62.042088312271176,
+          "end_condition": 116.98291255724617,
+          "max_condition": 116.98291255724617,
+          "min_sigma_m_per_rad": 0.004500180316549102,
+          "min_joint_limit_margin_deg": 5.320854847712685,
+          "endpoint_adjustment_rad": 9.76238461676985e-07,
+          "threshold_crossings": [
+            {
+              "kind": "enter",
+              "time_s": 23.96644593878279,
+              "sample_bracket_s": [
+                23.963636363636365,
+                23.972727272727273
+              ],
+              "time_before_segment_end_s": 6.092171399217211,
+              "q_deg": [
+                -5.693644636913397,
+                -0.8988495056002722,
+                -16.736532285156006,
+                5.750099501186647,
+                2.515163536280397
+              ],
+              "tcp_shoulder_mm": [
+                194.85245944722837,
+                302.88643997787625,
+                297.45452251699095
+              ],
+              "tcp_display_world_mm": [
+                219.86583636131584,
+                453.95452251695957,
+                954.7515285294887
+              ],
+              "cycle_time_s": 107.18720983478278
+            }
+          ]
+        }
+      },
+      "cycle_duration_s": 113.279381234
+    }
+  }
+}

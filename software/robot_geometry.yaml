@@ -1,0 +1,65 @@
+# Single source of truth for the arm_5dof POE geometry (V1.0, 2026-12-18).
+# Derived data (Slist, M, URDF) must be generated from this file.
+# Positive joint rotation is defined by the direction point of each joint.
+
+robot:
+  name: arm_5dof
+  dof: 5
+  joint_type: revolute
+  kinematics: POE
+
+  frames:
+    base: CS_SHOULDER_J1
+    tool: CS_TOOL
+
+  units:
+    cad_length: mm
+    computation_length: m
+    angle: rad
+
+  home_configuration:
+    joint_angles: [0, 0, 0, 0, 0]
+
+  # Maps the positive hardware/motor angle to the model angle:
+  # theta_model = joint_direction_sign[i] * theta_motor.
+  # All +1 for now; verify on the physical robot.
+  joint_direction_sign: [1, 1, 1, 1, 1]
+
+  joints:
+    J1:
+      axis: AXIS_J1
+      q_mm: [0.00, 0.00, 0.00]
+      direction_point_mm: [0.00, 0.00, 20.00]
+
+    J2:
+      axis: AXIS_J2
+      q_mm: [26.55, 0.00, 0.00]
+      direction_point_mm: [46.55, 0.00, 0.00]
+
+    J3:
+      axis: AXIS_J3
+      q_mm: [0.50, 150.21, 113.72]
+      direction_point_mm: [0.50, 166.15, 125.79]
+
+    J4:
+      axis: AXIS_J4
+      q_mm: [2.98, 211.35, 126.73]
+      direction_point_mm: [4.84, 223.37, 110.85]
+
+    J5:
+      axis: AXIS_J5
+      q_mm: [78.65, 307.00, 241.59]
+      direction_point_mm: [88.10, 320.51, 252.92]
+
+  tool:
+    frame: CS_TOOL
+    origin_reference: Q5_POINT
+    origin_mm: [78.65, 307.00, 241.59]
+    x_reference_mm: [69.99, 315.15, 239.09]
+    z_reference_mm: [88.10, 320.51, 252.92]
+    orthogonalization: preserve_z_project_x
+
+  calibration:
+    motor_direction_verified: false
+    motor_zero_offset_verified: false
+    physical_robot_verified: false
