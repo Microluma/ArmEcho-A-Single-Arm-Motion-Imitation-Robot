@@ -99,6 +99,36 @@ class ShapeKinematics:
         return tcp, u, point_jac[2].T, project @ dup
 
 
+DEFAULT_PREDICT_DAMPING = 0.5
+DEFAULT_PREDICT_TAU_S = 0.05
+DEFAULT_PREDICT_MAX_LEAD_DEG = 8.0
+
+
+def update_velocity_ema(velocity, q, q_prev, dt, *, tau_s, active=True):
+    """Exponential moving average of joint velocity (rad/s) for RT-07 lead.
+
+    ``active`` means the step actually tracked a new input; inactive/hold
+    frames decay the estimate towards zero so holds never extrapolate.
+    """
+    velocity = np.asarray(velocity, dtype=float)
+    tau = max(float(tau_s), 1e-4)
+    dt = max(float(dt), 0.0)
+    if active and q is not None and q_prev is not None and dt > 0.0:
+        raw = (np.asarray(q, dtype=float) - np.asarray(q_prev, dtype=float)) / max(dt, 1e-4)
+        alpha = 1. - np.exp(-dt / tau)
+        return alpha * raw + (1. - alpha) * velocity
+    return velocity * np.exp(-dt / tau)
+
+
+def prediction_lead_rad(velocity, *, predict_s, damping, max_lead_deg):
+    """Clipped, damped velocity feed-forward: predict_s * damping * omega."""
+    velocity = np.asarray(velocity, dtype=float)
+    if predict_s <= 0.0 or damping <= 0.0:
+        return np.zeros_like(velocity)
+    max_lead = np.deg2rad(max(float(max_lead_deg), 0.0))
+    return np.clip(float(predict_s) * float(damping) * velocity, -max_lead, max_lead)
+
+
 class PostureEngine:
     """Frame-by-frame J1-J5 posture imitation with the offline defaults."""
 
@@ -106,9 +136,18 @@ class PostureEngine:
                  preview_cfg=None, rate_limit_deg_s=DEFAULT_RATE_DEG_S,
                  prior_weight=DEFAULT_PRIOR_WEIGHT, hold_j5=False, wrist_gate=True,
                  side="right", confidence=CONFIDENCE, image_scale=None, seed=9, timing=None,
-                 roll_filter=DEFAULT_ROLL_FILTER):
+                 roll_filter=DEFAULT_ROLL_FILTER, predict_s=0.0,
+                 predict_damping=DEFAULT_PREDICT_DAMPING,
+                 predict_tau_s=DEFAULT_PREDICT_TAU_S,
+                 predict_max_lead_deg=DEFAULT_PREDICT_MAX_LEAD_DEG):
         if roll_filter not in ROLL_FILTER_MODES:
             raise ValueError(f"Unknown roll filter mode: {roll_filter}")
+        if not 0.0 <= float(predict_s) <= 0.2:
+            raise ValueError("predict_s must be within [0, 0.2] seconds")
+        if not 0.0 <= float(predict_damping) <= 1.0:
+            raise ValueError("predict_damping must be within [0, 1]")
+        if float(predict_tau_s) <= 0.0 or float(predict_max_lead_deg) < 0.0:
+            raise ValueError("predict_tau_s must be > 0 and predict_max_lead_deg >= 0")
         upright = None
         if preview_cfg is None or display is None:
             preview_cfg, upright = settings()
@@ -133,6 +172,12 @@ class PostureEngine:
         self.timing = timing
         self.roll_filter = roll_filter
         self._one_euro = OneEuroRollFilter() if roll_filter == "one_euro" else None
+        self.predict_s = float(predict_s)
+        self.predict_damping = float(predict_damping)
+        self.predict_tau_s = float(predict_tau_s)
+        self.predict_max_lead_deg = float(predict_max_lead_deg)
+        self._velocity = np.zeros(5)
+        self._velocity_q = None
         self.gate = GateTracker(side=side, confidence=confidence, neutral_frames=NEUTRAL_FRAMES,
                                 wrist_gate=wrist_gate)
 
@@ -235,6 +280,7 @@ class PostureEngine:
         self._roll_delta = delta
 
         solve_ms = 0.
+        solved_now = False
         if self.calibrated:
             if ok and index > 0:
                 solve_started = perf_counter()
@@ -250,16 +296,35 @@ class PostureEngine:
                 else:
                     self.solver_failed_frames.append(index)
                     solver_failed = True
+                lead = prediction_lead_rad(self._velocity, predict_s=self.predict_s,
+                                           damping=self.predict_damping,
+                                           max_lead_deg=self.predict_max_lead_deg)
+                if self.predict_s > 0.0 and not solver_failed and np.any(lead != 0.0):
+                    candidate = np.clip(candidate + lead, self.lower, self.upper)
+                    candidate = np.clip(candidate, lo, hi)
                 if self._roll_available:
                     desired = np.deg2rad(J5_REFERENCE_DEG + self._sign * self._roll_value)
                 else:
                     desired = np.deg2rad(J5_REFERENCE_DEG)
+                if self.predict_s > 0.0:
+                    desired = desired + float(lead[4])
                 j5 = float(np.clip(desired, max(self.lower[4], self.q[4] - step_rad),
                                    min(self.upper[4], self.q[4] + step_rad)))
                 candidate[4] = j5
+                q_prev = self.q
                 self.q = candidate
+                solved_now = True
+                dt_v = 0. if dt is None else dt
+                self._velocity = update_velocity_ema(
+                    self._velocity, self.q, q_prev, dt_v, tau_s=self.predict_tau_s,
+                    active=not solver_failed)
+                self._velocity_q = self.q.copy()
                 solve_ms = (perf_counter() - solve_started) * 1000.
             # frames that are not tracking (or index 0) hold the previous pose
+        if self.calibrated and self.predict_s > 0.0 and not solved_now:
+            self._velocity = update_velocity_ema(
+                self._velocity, None, None, 0. if dt is None else dt,
+                tau_s=self.predict_tau_s, active=False)
 
         self._prev_t = t
         if self.calibrated:
@@ -278,6 +343,7 @@ class PostureEngine:
             "roll_deg": None if not np.isfinite(phi) else phi,
             "roll_delta_deg": delta,
             "roll_filtered_deg": float(self._roll_value) if self._roll_available else None,
+            "velocity_rad_s": self._velocity.copy(),
             "solver_failed": solver_failed, "step_limited": step_limited,
         }
 

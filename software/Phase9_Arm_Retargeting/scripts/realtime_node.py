@@ -36,7 +36,8 @@ if str(SCRIPTS) not in sys.path:
 from latest_mailbox import LatestMailbox  # noqa: E402
 from online_safety import SafetyChecker  # noqa: E402
 from realtime_bench import summarize_ms  # noqa: E402
-from realtime_engine import PostureEngine  # noqa: E402
+from realtime_engine import (DEFAULT_PREDICT_DAMPING, DEFAULT_PREDICT_MAX_LEAD_DEG,  # noqa: E402
+                             DEFAULT_PREDICT_TAU_S, PostureEngine)
 
 PROJECT = Path(__file__).resolve().parents[1]
 DEFAULT_NAMESPACE = "/phase9/realtime"
@@ -238,6 +239,10 @@ def run_node(stream, *, out=None, no_ros=True, max_frames=None, namespace=DEFAUL
                    "wall_span_s": wall_span, "active_span_s": active_span,
                    "processed_hz": processed / active_span},
         "ros": {"enabled": ros is not None, "namespace": namespace},
+        "compensation": {"predict_s": engine.predict_s, "damping": engine.predict_damping,
+                         "tau_s": engine.predict_tau_s,
+                         "max_lead_deg": engine.predict_max_lead_deg,
+                         "enabled": engine.predict_s > 0.0},
         "image_scale": None if engine.image_scale is None
         else [float(x) for x in engine.image_scale],
         "safety": {
@@ -305,7 +310,17 @@ def main():
     parser.add_argument("--camera-width", type=int, default=None)
     parser.add_argument("--camera-height", type=int, default=None)
     parser.add_argument("--fourcc", default=None)
+    parser.add_argument("--predict-s", type=float, default=0.0,
+                        help="RT-07 velocity-feed-forward lead time in seconds (0 = off)")
+    parser.add_argument("--predict-damping", type=float, default=DEFAULT_PREDICT_DAMPING,
+                        help="lead damping factor in [0, 1] (default 0.5)")
+    parser.add_argument("--predict-tau", type=float, default=DEFAULT_PREDICT_TAU_S,
+                        help="EMA time constant for joint velocity estimate (seconds)")
+    parser.add_argument("--predict-max-lead-deg", type=float, default=DEFAULT_PREDICT_MAX_LEAD_DEG,
+                        help="clip on per-joint prediction lead (degrees)")
     args = parser.parse_args()
+    engine_kwargs = {"predict_s": args.predict_s, "predict_damping": args.predict_damping,
+                     "predict_tau_s": args.predict_tau, "predict_max_lead_deg": args.predict_max_lead_deg}
 
     spawn = None
     handle = None
@@ -322,7 +337,8 @@ def main():
                            namespace=args.namespace, image_scale=args.image_scale,
                            speed=args.pace if args.poses is not None else 0.0, spawn=spawn,
                            safety=not args.no_safety,
-                           clearance_margin_mm=args.clearance_margin_mm)
+                           clearance_margin_mm=args.clearance_margin_mm,
+                           engine_kwargs=engine_kwargs)
     finally:
         if handle is not None:
             handle.close()
