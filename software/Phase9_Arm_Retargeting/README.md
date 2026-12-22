@@ -13,7 +13,7 @@
 
 2026-12-21 已按本流程用本机录像从原始视频完整复跑一次（提取 → 分析 → MoveIt 校验 → RViz 回放录制）：当时的位置跟随产物归档在 `assets/local_validation_01_gate/position_follow/`；同一会话按默认映射（姿态模仿 J1–J5）重跑的产物在 `assets/local_validation_01_gate/` 根目录，说明见其中的 `report.md`，回放视频 `rviz_local_validation.mp4`。
 
-回归测试（共 56 项：门限/尺寸对照 6、前臂滚转/滤波 9、One-Euro 滤波 5、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4、关节动力学 6、延迟补偿 5；本地素材齐全时 55 passed, 1 skipped，公开仓库/CI 干净检出无忽略素材时 54 passed, 2 skipped）：
+回归测试（共 60 项：门限/尺寸对照 6、前臂滚转/滤波 9、One-Euro 滤波 5、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4、关节动力学 6、延迟补偿 5、健壮性回归 4；本地素材齐全时 59 passed, 1 skipped，公开仓库/CI 干净检出无忽略素材时 58 passed, 2 skipped）：
 
 ```bash
 cd software
@@ -125,6 +125,10 @@ ros2 bag record -s mcap -o /tmp/phase9_capture \
 ## 真人绕臂腕点滤波
 
 对同一批腕点做 3 Hz 因果低通，分原速、半速以及受控遮挡恢复对照原始目标跳变、延迟、跟随误差与自碰撞。[滤波报告与 RViz 并排回放](wrist_filter_report.md)
+
+## 健壮性素材与最坏情况回归（RT-09）
+
+`build_robustness_materials.py` 从训练视频派生 7 个 4.5 s/112 帧变体并只归档脱敏关键点（`data/robustness/*/pose_frames.jsonl` + `meta.json`，原视频及派生视频不入库）：正常、暗光 0.42×、侧身水平压缩 0.58、2× 快速、0.9–2.4 s 中央长遮挡、滑动裁剪相机移动、换片段。`evaluate_robustness.py` 回放默认引擎并输出延迟 P50/P95、跟踪连续性、恢复时间与 S_full：正常/换片段/相机移动/2× 快速标定后全程跟踪（tracking 90.2%，含 11 帧标定）S_full 0.985–0.996；长遮挡 58.0% 跟踪、4 次恢复最长 1.24 s、S_full 0.956；侧身压缩 69.6% 跟踪、首次标定 1.36 s、S_full 0.941；暗光 27.7% 跟踪且 roll 缺失。完整基线表、回归门槛与合成素材的局限见 [data/robustness/README.md](data/robustness/README.md)。
 
 ## 预测/延迟补偿实验（RT-07，默认关闭）
 

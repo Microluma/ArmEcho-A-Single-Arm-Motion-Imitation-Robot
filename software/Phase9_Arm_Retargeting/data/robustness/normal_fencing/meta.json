@@ -1,0 +1,15 @@
+{
+  "variant": "normal_fencing",
+  "description": "正常光照、正面全身实战姿势片段（基线）",
+  "frames": 112,
+  "image_size": [
+    848,
+    478
+  ],
+  "fps": 25.0,
+  "duration_s": 4.48,
+  "source": "training_video (desensitized landmarks only; source video not committed)",
+  "derivation": "synthetic worst-case transform applied to a 4.5 s training clip",
+  "inference_ms_median": 7.5791319999999995,
+  "inference_ms_p95": 15.773965349999987
+}

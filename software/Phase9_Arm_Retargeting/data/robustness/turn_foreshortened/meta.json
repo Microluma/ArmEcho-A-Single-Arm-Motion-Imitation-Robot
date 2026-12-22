@@ -1,0 +1,15 @@
+{
+  "variant": "turn_foreshortened",
+  "description": "侧身/转身近似：水平压缩 0.58 模拟透视缩短",
+  "frames": 112,
+  "image_size": [
+    848,
+    478
+  ],
+  "fps": 25.0,
+  "duration_s": 4.48,
+  "source": "training_video (desensitized landmarks only; source video not committed)",
+  "derivation": "synthetic worst-case transform applied to a 4.5 s training clip",
+  "inference_ms_median": 8.63362,
+  "inference_ms_p95": 20.1162926
+}

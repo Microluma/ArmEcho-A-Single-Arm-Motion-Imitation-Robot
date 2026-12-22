@@ -1,0 +1,15 @@
+{
+  "variant": "alt_clip",
+  "description": "换片段/场景：另一段训练视频同一时长",
+  "frames": 112,
+  "image_size": [
+    848,
+    478
+  ],
+  "fps": 25.0,
+  "duration_s": 4.48,
+  "source": "training_video (desensitized landmarks only; source video not committed)",
+  "derivation": "synthetic worst-case transform applied to a 4.5 s training clip",
+  "inference_ms_median": 7.565256,
+  "inference_ms_p95": 15.812473099999997
+}

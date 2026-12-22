@@ -1,0 +1,15 @@
+{
+  "variant": "long_occlusion",
+  "description": "长时间遮挡：0.9–2.4 s 中央区域整块遮挡",
+  "frames": 112,
+  "image_size": [
+    848,
+    478
+  ],
+  "fps": 25.0,
+  "duration_s": 4.48,
+  "source": "training_video (desensitized landmarks only; source video not committed)",
+  "derivation": "synthetic worst-case transform applied to a 4.5 s training clip",
+  "inference_ms_median": 7.585355,
+  "inference_ms_p95": 17.324676299999993
+}
