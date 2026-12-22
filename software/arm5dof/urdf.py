@@ -20,7 +20,6 @@ left for later stages.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -28,6 +27,7 @@ from xml.sax.saxutils import quoteattr
 
 import numpy as np
 
+from .limits import LimitsConfig, load_limits
 from .se3 import rpy_from_rotation, se3_inv
 
 if TYPE_CHECKING:
@@ -229,19 +229,53 @@ def generate_urdf(
     meshes: Mapping[str, str] | None = None,
     collision_meshes: Mapping[str, str] | None = None,
     tcp_base_m: Sequence[float] | None = None,
-    lower_limit: float = -math.pi,
-    upper_limit: float = math.pi,
-    effort: float = 10.0,
-    velocity: float = 1.0,
+    lower_limit: float | None = None,
+    upper_limit: float | None = None,
+    effort: float | None = None,
+    velocity: float | None = None,
+    limits_profile: str = "urdf",
+    limits_config: LimitsConfig | None = None,
 ) -> str:
     """Render the URDF XML for ``model``.
 
     Visual/collision mesh vertices and the optional TCP are in the shoulder frame
     at zero pose, in metres. The TCP inherits the orientation of tool0.
-    The default limits and dynamics values are placeholders and must be
-    replaced with measured values before Gazebo / real-hardware use.
+    Per-joint lower/upper limits, effort and velocity default to the ``urdf``
+    profile of config/limits.yaml, whose values are explicitly marked as
+    uncalibrated assumptions. Passing a scalar override applies it to every
+    joint.
     """
     frames = urdf_frames(model)
+    if limits_config is None:
+        limits_config = load_limits()
+    profile = limits_config.profile(limits_profile)
+    profile_bounds = profile.bounds_array("rad")
+    joint_limits: list[tuple[float, float, float, float]] = []
+    for index, joint_name in enumerate(model.joint_names):
+        if joint_name not in profile.joints:
+            raise ValueError(
+                f"limits profile {limits_profile!r} has no entry for {joint_name}"
+            )
+        entry = profile.joints[joint_name]
+        lower = float(profile_bounds[index, 0]) if lower_limit is None else lower_limit
+        upper = float(profile_bounds[index, 1]) if upper_limit is None else upper_limit
+        if effort is None:
+            if entry.effort is None:
+                raise ValueError(
+                    f"limits profile {limits_profile!r} has no effort for {joint_name}"
+                )
+            effort_value = entry.effort.value
+        else:
+            effort_value = effort
+        if velocity is None:
+            if entry.velocity is None:
+                raise ValueError(
+                    f"limits profile {limits_profile!r} has no velocity for {joint_name}"
+                )
+            velocity_value = entry.velocity.value
+        else:
+            velocity_value = velocity
+        joint_limits.append((lower, upper, effort_value, velocity_value))
     link_after_joint = ["link1", "link2", "link3", "link4", "link5"]
     parent_link = ["base_link", "link1", "link2", "link3", "link4"]
     joint_names = list(model.joint_names)
@@ -267,8 +301,9 @@ def generate_urdf(
             "tip link tool0 = CS_TOOL. -->"
         ),
         (
-            "<!-- Joint limits, effort and velocity are PLACEHOLDERS until "
-            "measured values are available. -->"
+            "<!-- Joint limits, effort and velocity: config/limits.yaml profile "
+            "'urdf' (source: assumption; PLACEHOLDERS until measured values are "
+            "available). -->"
         ),
         f'<robot name={quoteattr(model.name)}>',
         "",
@@ -355,6 +390,7 @@ def generate_urdf(
 
     # Revolute joints.
     for index, joint in enumerate(model.joints):
+        lower, upper, joint_effort, joint_velocity = joint_limits[index]
         lines.extend(
             [
                 f"  <joint name={quoteattr(joint_names[index])} type=\"revolute\">",
@@ -363,9 +399,9 @@ def generate_urdf(
                 f"    {_origin_xyz_rpy(origins[index])}",
                 '    <axis xyz="0 0 1"/>',
                 (
-                    f'    <limit lower="{lower_limit:.12g}" '
-                    f'upper="{upper_limit:.12g}" effort="{effort:.12g}" '
-                    f'velocity="{velocity:.12g}"/>'
+                    f'    <limit lower="{lower:.12g}" '
+                    f'upper="{upper:.12g}" effort="{joint_effort:.12g}" '
+                    f'velocity="{joint_velocity:.12g}"/>'
                 ),
                 "  </joint>",
                 "",

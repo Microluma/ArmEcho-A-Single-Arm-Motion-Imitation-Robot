@@ -11,6 +11,7 @@ import rclpy
 from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
+from arm5dof.limits import load_limits, simulation_bounds_array
 from collision_filter import live_collisions
 from human_arm import DiagnosticPreview, measure_arm, read_frames
 from plan_grasp_paths import active_model
@@ -134,9 +135,8 @@ def main():
     human = observation_history(record, display, actual, t, target, status)
     groups, target_speed, gaps = classify(t, status, target)
     model, tcp = audited_model()
-    with np.load(WORKSPACE / "data/joint_samples/sobol.npz") as data:
-        bounds = data["limits_rad"]
-    margin = np.deg2rad(record["joint_limit_margin_deg"])
+    bounds = simulation_bounds_array()
+    margin = np.deg2rad(load_limits().safety_margin.value)
     lower, upper = bounds[:, 0] + margin, bounds[:, 1] - margin
     rows = np.flatnonzero(status == "tracking")
     static, bounded = [], []

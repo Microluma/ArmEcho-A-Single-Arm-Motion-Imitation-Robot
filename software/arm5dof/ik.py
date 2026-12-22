@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from scipy.optimize import least_squares
 
+from .limits import load_limits
 from .poe import forward_kinematics, space_jacobian
 
 if TYPE_CHECKING:
@@ -32,20 +33,28 @@ def solve_tcp_ik(
     tool_to_tcp: np.ndarray,
     position_m: np.ndarray,
     tool_z: np.ndarray,
-    lower_rad: np.ndarray,
-    upper_rad: np.ndarray,
+    lower_rad: np.ndarray | None = None,
+    upper_rad: np.ndarray | None = None,
     *,
     seed_rad: np.ndarray | None = None,
+    limits_profile: str = "simulation",
 ) -> TcpIkResult:
     """Solve for position and an oriented unit axis, without a roll target.
 
     Positions and directions use the POE base frame. Return distinct solutions
     within 1 mm and 1 degree, nearest the seed first. An empty solution list
     means the bounded numerical search fell short of these tolerances.
+    When ``lower_rad`` and ``upper_rad`` are omitted, the bounds come from the
+    ``simulation`` profile of config/limits.yaml (override with
+    ``limits_profile``).
     """
     target = np.asarray(position_m, dtype=float).reshape(3)
     direction = np.asarray(tool_z, dtype=float).reshape(3)
     fixed_tcp = np.asarray(tool_to_tcp, dtype=float).reshape(4, 4)
+    if (lower_rad is None) != (upper_rad is None):
+        raise ValueError("lower_rad and upper_rad must be provided together")
+    if lower_rad is None:
+        lower_rad, upper_rad = load_limits().profile(limits_profile).bounds_rad()
     lower = np.asarray(lower_rad, dtype=float).reshape(model.dof)
     upper = np.asarray(upper_rad, dtype=float).reshape(model.dof)
     seed = np.asarray(model.home if seed_rad is None else seed_rad, dtype=float).reshape(model.dof)

@@ -10,6 +10,7 @@ import numpy as np
 import rclpy
 from scipy.spatial.transform import Rotation
 
+from arm5dof.limits import simulation_bounds_array
 from collision_filter import live_collisions
 from compare_real_arm_circle import DATA as REAL_DATA, summarize
 from compare_recovery_preview import recovery_targets
@@ -109,8 +110,7 @@ def main():
     display = Rotation.from_euler("xyz", upright["rpy_rad"])
     model, tcp = audited_model()
     ref = np.deg2rad(cfg["reference_q_deg"])
-    with np.load(WORKSPACE / "data/joint_samples/sobol.npz") as data:
-        bounds = data["limits_rad"]
+    bounds = simulation_bounds_array()
     DATA.mkdir(exist_ok=True)
     VIS.mkdir(exist_ok=True)
     comparisons, stats_by_name, step_summary, lag = {}, {}, {}, {}

@@ -1,6 +1,6 @@
 {
   "model": "live MoveIt 2 simulation URDF and SRDF; in-process PlanningScene self-collision",
-  "urdf_sha256": "34e8e7aa7eabce6f145286f116d406adc608b6004893852aff707cd2c403becd",
+  "urdf_sha256": "6c6f49e0e936fed8ab1d233f1e8e202ee25f26c264e0d7d5d971594432eb8d3a",
   "srdf_sha256": "eff81e76bb8cbbbbfa29251abb7274d658b3728c850ee7f2584290e870f276de",
   "samples": 100000,
   "collisions": 520,

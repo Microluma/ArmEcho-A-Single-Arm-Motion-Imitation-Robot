@@ -1,0 +1,279 @@
+# Single source of truth for joint limits, velocity/effort constraints and
+# geometric boundaries (Phase B2). Loaded by arm5dof.limits and consumed by
+# urdf.py, the IK bounds and the Phase 9 validation scripts.
+#
+# Provenance classes used on every quantity below:
+#   cad_measured : value read from CAD measurement data (none here yet)
+#   derived      : computed from documented CAD/geometry evidence by a stated rule
+#   assumption   : engineering placeholder or margin, NOT physically measured
+#
+# Physical joint-limit calibration is blocked until the physical robot is run.
+# No value in this file is a measured mechanical joint limit.
+
+schema: arm5dof.limits/1
+robot: arm_5dof
+
+joint_order: [J1, J2, J3, J4, J5]
+
+provenance_classes: [cad_measured, derived, assumption]
+
+# Engineering safety margin applied to the geometric prescan boundaries and to
+# the Phase 9 simulation profile. Keep in sync with
+# Phase9_Arm_Retargeting/config/position_preview.yaml (joint_limit_margin_deg).
+safety_margin_deg:
+  value: 3.0
+  source: assumption
+  note: >-
+    Engineering reserve against unmodelled wiring, assembly tolerances and hard
+    stops; chosen for Phase 9, not a measured clearance.
+
+profiles:
+  # Placeholder limits emitted into the URDF. Values intentionally match the
+  # previous hardcoded defaults so generated geometry is unchanged.
+  urdf:
+    description: >-
+      URDF placeholder limits/dynamics until the physical robot is calibrated.
+    units:
+      angle: rad
+      velocity: rad/s
+      effort: N*m
+    joints:
+      J1:
+        lower:
+          value: -3.141592653589793
+          source: assumption
+          note: "PLACEHOLDER +-pi rad; physical travel unknown (ADR-0001 section 4)."
+        upper:
+          value: 3.141592653589793
+          source: assumption
+          note: "PLACEHOLDER +-pi rad; physical travel unknown (ADR-0001 section 4)."
+        effort:
+          value: 10.0
+          source: assumption
+          note: "PLACEHOLDER 10 N*m; motor torque not measured."
+        velocity:
+          value: 1.0
+          source: assumption
+          note: "PLACEHOLDER 1 rad/s; motor speed not measured."
+      J2:
+        lower:
+          value: -3.141592653589793
+          source: assumption
+          note: "PLACEHOLDER +-pi rad; physical travel unknown (ADR-0001 section 4)."
+        upper:
+          value: 3.141592653589793
+          source: assumption
+          note: "PLACEHOLDER +-pi rad; physical travel unknown (ADR-0001 section 4)."
+        effort:
+          value: 10.0
+          source: assumption
+          note: "PLACEHOLDER 10 N*m; motor torque not measured."
+        velocity:
+          value: 1.0
+          source: assumption
+          note: "PLACEHOLDER 1 rad/s; motor speed not measured."
+      J3:
+        lower:
+          value: -3.141592653589793
+          source: assumption
+          note: "PLACEHOLDER +-pi rad; physical travel unknown (ADR-0001 section 4)."
+        upper:
+          value: 3.141592653589793
+          source: assumption
+          note: "PLACEHOLDER +-pi rad; physical travel unknown (ADR-0001 section 4)."
+        effort:
+          value: 10.0
+          source: assumption
+          note: "PLACEHOLDER 10 N*m; motor torque not measured."
+        velocity:
+          value: 1.0
+          source: assumption
+          note: "PLACEHOLDER 1 rad/s; motor speed not measured."
+      J4:
+        lower:
+          value: -3.141592653589793
+          source: assumption
+          note: "PLACEHOLDER +-pi rad; physical travel unknown (ADR-0001 section 4)."
+        upper:
+          value: 3.141592653589793
+          source: assumption
+          note: "PLACEHOLDER +-pi rad; physical travel unknown (ADR-0001 section 4)."
+        effort:
+          value: 10.0
+          source: assumption
+          note: "PLACEHOLDER 10 N*m; motor torque not measured."
+        velocity:
+          value: 1.0
+          source: assumption
+          note: "PLACEHOLDER 1 rad/s; motor speed not measured."
+      J5:
+        lower:
+          value: -3.141592653589793
+          source: assumption
+          note: "PLACEHOLDER +-pi rad; physical travel unknown (ADR-0001 section 4)."
+        upper:
+          value: 3.141592653589793
+          source: assumption
+          note: "PLACEHOLDER +-pi rad; physical travel unknown (ADR-0001 section 4)."
+        effort:
+          value: 10.0
+          source: assumption
+          note: "PLACEHOLDER 10 N*m; motor torque not measured."
+        velocity:
+          value: 1.0
+          source: assumption
+          note: "PLACEHOLDER 1 rad/s; motor speed not measured."
+
+  # Provisional MoveIt offline planning bounds (v1.5 record). Mirrored by
+  # ros2_ws/src/arm5dof_moveit_config/config/joint_limits_simulation.yaml and
+  # the Phase 8 Sobol sample bounds; tests assert they stay identical.
+  simulation:
+    description: >-
+      Provisional offline-planning bounds used by Phase 8/9 IK and validation.
+    units:
+      angle: rad
+      velocity: rad/s
+      acceleration: rad/s^2
+    joints:
+      J1:
+        lower:
+          value: -1.570796326795
+          source: assumption
+          note: "Provisional v1.5 planning bound (-90 deg); not physically calibrated."
+        upper:
+          value: 1.570796326795
+          source: assumption
+          note: "Provisional v1.5 planning bound (+90 deg); not physically calibrated."
+        velocity:
+          value: 0.25
+          source: assumption
+          note: "Provisional offline max_velocity; not measured."
+        acceleration:
+          value: 0.50
+          source: assumption
+          note: "Provisional offline max_acceleration; not measured."
+      J2:
+        lower:
+          value: -0.872664625997
+          source: assumption
+          note: "Provisional v1.5 planning bound (-50 deg); not physically calibrated."
+        upper:
+          value: 1.570796326795
+          source: assumption
+          note: "Provisional v1.5 planning bound (+90 deg); not physically calibrated."
+        velocity:
+          value: 0.25
+          source: assumption
+          note: "Provisional offline max_velocity; not measured."
+        acceleration:
+          value: 0.50
+          source: assumption
+          note: "Provisional offline max_acceleration; not measured."
+      J3:
+        lower:
+          value: -1.570796326795
+          source: assumption
+          note: "Provisional v1.5 planning bound (-90 deg); not physically calibrated."
+        upper:
+          value: 1.570796326795
+          source: assumption
+          note: "Provisional v1.5 planning bound (+90 deg); not physically calibrated."
+        velocity:
+          value: 0.25
+          source: assumption
+          note: "Provisional offline max_velocity; not measured."
+        acceleration:
+          value: 0.50
+          source: assumption
+          note: "Provisional offline max_acceleration; not measured."
+      J4:
+        lower:
+          value: -1.308996938996
+          source: assumption
+          note: "Provisional v1.5 planning bound (-75 deg); not physically calibrated."
+        upper:
+          value: 1.047197551197
+          source: assumption
+          note: "Provisional v1.5 planning bound (+60 deg); not physically calibrated."
+        velocity:
+          value: 0.25
+          source: assumption
+          note: "Provisional offline max_velocity; not measured."
+        acceleration:
+          value: 0.50
+          source: assumption
+          note: "Provisional offline max_acceleration; not measured."
+      J5:
+        lower:
+          value: -1.570796326795
+          source: assumption
+          note: "Provisional v1.5 planning bound (-90 deg); not physically calibrated."
+        upper:
+          value: 1.570796326795
+          source: assumption
+          note: "Provisional v1.5 planning bound (+90 deg); not physically calibrated."
+        velocity:
+          value: 0.25
+          source: assumption
+          note: "Provisional offline max_velocity; not measured."
+        acceleration:
+          value: 0.50
+          source: assumption
+          note: "Provisional offline max_acceleration; not measured."
+
+  # CAD mesh interference prescan boundaries shrunk by safety_margin_deg.
+  # The computed bounds are derived; the margin itself is an assumption.
+  geometric:
+    description: >-
+      CAD mesh interference prescan boundaries minus safety_margin_deg
+      (values reported in degrees).
+    units:
+      angle: deg
+    prescan_reference: software/docs/geometry_limit_prescan.md
+    prescan_boundaries:
+      joints:
+        J1:
+          lower:
+            value: -180.0
+            source: derived
+            note: "Prescan search endpoint; no new interference detected up to -180 deg."
+          upper:
+            value: 180.0
+            source: derived
+            note: "Prescan search endpoint; no new interference detected up to +180 deg."
+        J2:
+          lower:
+            value: -56.31
+            source: derived
+            note: "First new interference between -56.25 and -56.31 deg (link1 shoulder vs link2 root)."
+          upper:
+            value: 162.00
+            source: derived
+            note: "First new interference between +161.94 and +162.00 deg (link1 shoulder vs link2 root)."
+        J3:
+          lower:
+            value: -180.0
+            source: derived
+            note: "Prescan search endpoint; no new interference detected up to -180 deg."
+          upper:
+            value: 180.0
+            source: derived
+            note: "Prescan search endpoint; no new interference detected up to +180 deg."
+        J4:
+          lower:
+            value: -133.44
+            source: derived
+            note: "First new interference between -133.38 and -133.44 deg (link3 elbow vs link4 root)."
+          upper:
+            value: 76.81
+            source: derived
+            note: "First new interference between +76.75 and +76.81 deg (link3 elbow vs link4 root)."
+        J5:
+          lower:
+            value: -180.0
+            source: derived
+            note: "Prescan search endpoint; no new interference detected up to -180 deg."
+          upper:
+            value: 180.0
+            source: derived
+            note: "Prescan search endpoint; no new interference detected up to +180 deg."

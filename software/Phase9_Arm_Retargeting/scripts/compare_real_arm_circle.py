@@ -11,6 +11,7 @@ import numpy as np
 import rclpy
 from scipy.spatial.transform import Rotation
 
+from arm5dof.limits import simulation_bounds_array
 from collision_filter import live_collisions
 from compare_recovery_preview import recovery_targets
 from diagnose_position_preview import classify, error_distribution
@@ -127,8 +128,7 @@ def main():
     display = Rotation.from_euler("xyz", upright["rpy_rad"])
     model, tool = audited_model()
     ref = np.deg2rad(cfg["reference_q_deg"])
-    with np.load(WORKSPACE / "data/joint_samples/sobol.npz") as data:
-        bounds = data["limits_rad"]
+    bounds = simulation_bounds_array()
     views = {}
     VIS.mkdir(exist_ok=True)
     rclpy.init()

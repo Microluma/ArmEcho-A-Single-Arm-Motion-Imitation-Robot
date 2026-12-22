@@ -16,6 +16,7 @@ from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
 from analyze_validation_session import read_session
+from arm5dof.limits import load_limits, simulation_bounds_array
 from arm5dof.se3 import se3_exp
 from collision_filter import live_collisions
 from compare_local_pose_gate import new_signals
@@ -205,9 +206,8 @@ def main():
     home_directions /= np.linalg.norm(home_directions, axis=1, keepdims=True)
     reach = np.median([measure_arm(f, "right", cfg["confidence_threshold"])["shoulder_to_wrist_m"]
                        for f in frames[first_slice]], axis=0)
-    with np.load(WORKSPACE / "data/joint_samples/sobol.npz") as data:
-        bounds = data["limits_rad"]
-    margin = np.deg2rad(cfg["joint_limit_margin_deg"])
+    bounds = simulation_bounds_array()
+    margin = np.deg2rad(load_limits().safety_margin.value)
     lower, upper = bounds[:, 0] + margin, bounds[:, 1] - margin
     old_folder = session / "hip_recovery"
     with np.load(old_folder / "local_tcp_preview.npz") as data:

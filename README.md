@@ -29,7 +29,7 @@ ArmEcho 是一台自制的五轴旋转关节机械臂（5 台达妙盘式电机�
 | TCP 逆解 | 三组 FK 目标最终位置误差 0.058–0.101 mm、工具轴误差 0.007–0.014°；不可达目标返回无解 |
 | 工作空间（Phase 8） | 100,000 样本：99,480 无自碰撞 / 520 碰撞；46,749 个无自碰撞近奇异样本；抓取候选体素 21（垂直向下）/ 86（水平 +Y） |
 | 姿态模仿（Phase 9） | 本机 41 s 录像 1,229 帧 / 1,124 有效帧：**S_arm 99.985%、S_full 99.48%**；前臂滚转误差中位 0.98°、P95 6.35°；33,892 个加密状态 **0 碰撞** |
-| 回归测试 | 核心 24 项（`software/tests`，缺 `urdf_parser_py` 时 18 passed + 1 skipped）+ Phase 9 32 项（`Phase9_Arm_Retargeting/tests`，公开仓库/CI 无本机忽略素材时 31 passed + 1 skipped） |
+| 回归测试 | 核心 33 项（`software/tests`，缺 `urdf_parser_py` 时 27 passed + 1 skipped）+ Phase 9 回归测试单列（详见 `software/Phase9_Arm_Retargeting/README.md`） |
 
 ![RViz 六姿态验证](software/docs/images/rviz_cad_joint_validation.png)
 
@@ -45,7 +45,7 @@ ArmEcho 是一台自制的五轴旋转关节机械臂（5 台达妙盘式电机�
 ├─ software/                          Python 运动学 + ROS 2 + MoveIt 2 + Phase 8/9
 │  ├─ robot_geometry.yaml             V1.0 原始运动学数据（唯一数据源）
 │  ├─ arm5dof/                        POE、SE(3)、IK、URDF 生成、CLI
-│  ├─ tests/                          24 个核心回归测试
+│  ├─ tests/                          33 个核心回归测试
 │  ├─ tools/                          generate_urdf.py / generate_collision_meshes.py
 │  ├─ config/link_partition.yaml      CAD 组件 → Link 划分（30 个顶层实例）
 │  ├─ docs/                           说明、核对记录、限位预扫、截图
@@ -68,7 +68,7 @@ ArmEcho 是一台自制的五轴旋转关节机械臂（5 台达妙盘式电机�
 ```bash
 cd software
 python3 -m pip install -e ".[test]"
-python3 -m pytest -q -rs                       # 24 passed（缺 urdf_parser_py 时 18 passed, 1 skipped）
+python3 -m pytest -q -rs                       # 33 passed（缺 urdf_parser_py 时 27 passed, 1 skipped）
 python3 -m arm5dof inspect                     # 打印 Slist / M / 各轴到原点距离
 python3 -m arm5dof fk --deg 10 -20 30 -40 50   # 任意关节角正运动学
 ```

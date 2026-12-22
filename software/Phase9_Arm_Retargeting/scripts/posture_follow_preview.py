@@ -27,6 +27,7 @@ from scipy.spatial.transform import Rotation
 import yaml
 
 from analyze_validation_session import find_hints, image_scale, read_session
+from arm5dof.limits import load_limits
 from arm5dof.poe import forward_kinematics
 from human_arm import measure_forearm_roll
 from pose_gate import CONFIDENCE, track_signals
@@ -34,17 +35,10 @@ from pose_gate import CONFIDENCE, track_signals
 PROJECT = Path(__file__).resolve().parents[1]
 WORKSPACE = PROJECT.parent / "Phase8_Workspace_Analysis"
 
-# Geometric prescan boundaries (docs/geometry_limit_prescan.md) minus the 3 deg
-# margin: J1/J3/J5 showed no interference up to +-180 deg, J2 -56.31 / +162.00,
-# J4 -133.44 / +76.81. The simulation profile used by the position-only path is
-# much tighter and blocks most posture-following poses.
-GEOMETRIC_LIMITS_DEG = np.array([
-    [-177.0, 177.0],
-    [-53.31, 159.00],
-    [-177.0, 177.0],
-    [-130.44, 73.81],
-    [-177.0, 177.0],
-])
+# Single source of truth: config/limits.yaml profile "geometric" (CAD prescan
+# boundaries shrunk by safety_margin_deg). Kept as a module constant for the
+# existing call sites and report fields.
+GEOMETRIC_LIMITS_DEG = load_limits().profile("geometric").bounds_array("deg")
 DIRECTION_WEIGHT = 1.0
 ROLL_CUTOFF_HZ = 3.0
 ROLL_FILTER_MODES = ("lowpass", "one_euro")
@@ -288,11 +282,12 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
     display = Rotation.from_euler("xyz", upright["rpy_rad"])
     model, tcp = audited_model()
     shape = ShapeModel(model, tcp)
-    with np.load(WORKSPACE / "data/joint_samples/sobol.npz") as data:
-        sim_bounds = data["limits_rad"]
-    joint_margin = np.deg2rad(preview_cfg["joint_limit_margin_deg"])
+    limits_config = load_limits()
+    sim_bounds = limits_config.profile("simulation").bounds_array("rad")
+    geometric_bounds_deg = limits_config.profile("geometric").bounds_array("deg")
+    joint_margin = np.deg2rad(limits_config.safety_margin.value)
     if limits == "geometric":
-        joint_limits = np.deg2rad(GEOMETRIC_LIMITS_DEG)
+        joint_limits = np.deg2rad(geometric_bounds_deg)
     elif limits == "simulation":
         joint_limits = sim_bounds + np.array([[joint_margin, -joint_margin]])
     else:

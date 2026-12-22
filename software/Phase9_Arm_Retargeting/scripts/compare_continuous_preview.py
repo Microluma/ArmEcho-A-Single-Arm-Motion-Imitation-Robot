@@ -10,6 +10,7 @@ import rclpy
 from scipy.spatial.transform import Rotation
 
 from collision_filter import live_collisions
+from arm5dof.limits import load_limits, simulation_bounds_array
 from diagnose_position_preview import error_distribution, independent_check
 from human_arm import DiagnosticPreview, measure_arm, normed, pose_record
 from plan_grasp_paths import active_model, densify
@@ -68,7 +69,7 @@ def follow(fixture, model, tcp, bounds, settings, display):
     baseline = DiagnosticPreview(settings["neutral_frames"])
     q = np.deg2rad(settings["reference_q_deg"])
     anchor = tcp_position(model, tcp, q)
-    margin = np.deg2rad(settings["joint_limit_margin_deg"])
+    margin = np.deg2rad(load_limits().safety_margin.value)
     lower, upper = bounds[:, 0] + margin, bounds[:, 1] - margin
     q_all, target, status, at_limit = [], [], [], []
     for i, frame in enumerate(fixture):
@@ -143,8 +144,7 @@ def main():
     archive = json.loads((OUT / "summary.json").read_text())
     display = Rotation.from_euler("xyz", upright["rpy_rad"])
     model, tcp = audited_model()
-    with np.load(WORKSPACE / "data/joint_samples/sobol.npz") as data:
-        bounds = data["limits_rad"]
+    bounds = simulation_bounds_array()
     DATA.mkdir(exist_ok=True)
     VIS.mkdir(exist_ok=True)
     scenes = {}
@@ -168,7 +168,7 @@ def main():
             scenes[name] = (t, q, target, actual, status, measured)
             if witness_summary is None:
                 moving = np.flatnonzero((t >= NEUTRAL_S) & (t <= NEUTRAL_S + duration))
-                reserve = np.deg2rad(settings["joint_limit_margin_deg"])
+                reserve = np.deg2rad(load_limits().safety_margin.value)
                 static = np.array([independent_check(model, tcp, target[i], q[i],
                                                      bounds[:, 0] + reserve, bounds[:, 1] - reserve)
                                    for i in moving])

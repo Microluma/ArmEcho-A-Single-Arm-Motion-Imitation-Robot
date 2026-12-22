@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Tests: 24 test functions in 5 files. `arm5dof.ik` imports SciPy at module
+# Tests: 33 test functions in 6 files. `arm5dof.ik` imports SciPy at module
 # level; tests/test_urdf.py skips the whole module (1 skip) without urdf_parser_py.
 test = [
   "pytest>=7",
