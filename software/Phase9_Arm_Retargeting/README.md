@@ -13,7 +13,7 @@
 
 2026-12-21 已按本流程用本机录像从原始视频完整复跑一次（提取 → 分析 → MoveIt 校验 → RViz 回放录制）：当时的位置跟随产物归档在 `assets/local_validation_01_gate/position_follow/`；同一会话按默认映射（姿态模仿 J1–J5）重跑的产物在 `assets/local_validation_01_gate/` 根目录，说明见其中的 `report.md`，回放视频 `rviz_local_validation.mp4`。
 
-回归测试（共 45 项：门限/尺寸对照 6、前臂滚转/滤波 9、One-Euro 滤波 5、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4；本地素材齐全时 44 passed, 1 skipped，公开仓库/CI 干净检出无忽略素材时 43 passed, 2 skipped）：
+回归测试（共 51 项：门限/尺寸对照 6、前臂滚转/滤波 9、One-Euro 滤波 5、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4、关节动力学 6；本地素材齐全时 50 passed, 1 skipped，公开仓库/CI 干净检出无忽略素材时 49 passed, 2 skipped）：
 
 ```bash
 cd software
@@ -125,6 +125,10 @@ ros2 bag record -s mcap -o /tmp/phase9_capture \
 ## 真人绕臂腕点滤波
 
 对同一批腕点做 3 Hz 因果低通，分原速、半速以及受控遮挡恢复对照原始目标跳变、延迟、跟随误差与自碰撞。[滤波报告与 RViz 并排回放](wrist_filter_report.md)
+
+## 关节速度/加速度限与跟踪仿真（RT-06）
+
+`software/config/joint_dynamics.yaml` 由 `arm5dof.dynamics` 读取：J1/J3 为 DM-J4340P-2EC、J2/J4 为 DM-J4340-2EC（空载 52 rpm → 硬速度限 312°/s、额定 36 rpm → 连续 216°/s，加速度假设 1500°/s²），J5 为 DM-J4310-2EC（200 rpm → 1200°/s，加速度假设 3000°/s²，10:1 减速比为假设）；电机实例映射来自记录 v1.5，性能值来自厂家说明书网络检索（随仓库的三份 PDF 只有外形尺寸图），均待实机核对。`simulate_joint_limits.py` 用这些限值对 1,229 帧归档姿态轨迹离线仿真：直接限速 RMSE 3.42°、P95 7.29°、最大 28.81°，误差中位 0°，峰值严格在限内；1 帧前视预测略优（3.32°/6.79°/26.02°），≥2 帧过冲变差；加速度假设减半到 750/1500°/s² 时 RMSE 升到 14.82°，说明加速度而非速度是主导项且必须实测。结论：现阶段直接限速够用，不做复杂预测补偿。完整表与复现见 [data/joint_dynamics/README.md](data/joint_dynamics/README.md)。
 
 ## J5 前臂滚转 One-Euro 滤波（RT-05）
 
