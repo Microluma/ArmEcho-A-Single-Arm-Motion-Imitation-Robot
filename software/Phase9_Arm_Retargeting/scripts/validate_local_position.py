@@ -90,6 +90,20 @@ def main():
                     help="posture only: disable the wrist confidence/palm-overlap gate")
     args = ap.parse_args()
     session = args.session
+    if args.mapping == "position":
+        posture_only = [name for name, used in (
+            ("--hold-j5", args.hold_j5),
+            ("--side", args.side is not None),
+            ("--mirror", args.mirror),
+            ("--front-flip", args.front_flip),
+            ("--elbow-branch", args.elbow_branch != "any"),
+            ("--neutral-frames", args.neutral_frames is not None),
+            ("--calibrate-j5-zero", args.calibrate_j5_zero),
+            ("--no-wrist-gate", not args.wrist_gate),
+        ) if used]
+        if posture_only:
+            ap.error("--mapping position does not use posture-only option(s): "
+                     + ", ".join(posture_only) + " (use --mapping posture)")
     if args.mapping == "posture":
         from posture_follow_preview import run
         report = run(session, session, hold_j5=args.hold_j5, side=args.side,

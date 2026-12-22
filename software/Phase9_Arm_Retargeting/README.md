@@ -13,7 +13,7 @@
 
 2026-12-21 已按本流程用本机录像从原始视频完整复跑一次（提取 → 分析 → MoveIt 校验 → RViz 回放录制）：当时的位置跟随产物归档在 `assets/local_validation_01_gate/position_follow/`；同一会话按默认映射（姿态模仿 J1–J5）重跑的产物在 `assets/local_validation_01_gate/` 根目录，说明见其中的 `report.md`，回放视频 `rviz_local_validation.mp4`。
 
-回归测试（共 65 项：门限/尺寸对照 6、前臂滚转/滤波 9、One-Euro 滤波 5、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4、关节动力学 6、延迟补偿 5、健壮性回归 4、渲染延迟 5；本地素材齐全时 64 passed, 1 skipped，公开仓库/CI 干净检出无忽略素材时 63 passed, 2 skipped）：
+回归测试（共 78 项：门限/尺寸对照 6、前臂滚转/滤波 9、One-Euro 滤波 5、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4、关节动力学 6、延迟补偿 5、健壮性回归 4、渲染延迟 5、左臂镜像/正面翻转/J5 零位 5、姿态映射选项端到端 8；本机素材齐全时 78 passed，仅缺被忽略的 `assets/local_validation_01` 时 77 passed, 1 skipped，公开仓库/CI 干净检出且缺 rclpy 时 76 passed, 2 skipped）：
 
 ```bash
 cd software
@@ -24,10 +24,25 @@ cd software
 
 `validate_local_position.py <session>` 默认使用姿态模仿（`--mapping posture`；旧的位置跟随改为 `--mapping position`）：
 
-- **J1–J4**：把机器人上臂（肩→J3）/ 前臂（J3→J5）单位方向拟合到人体肩→肘、肘→腕方向（躯干系 `right/forward/up` → display 轴），残差加 `0.002·‖q−q_prev‖²` 先验；步长窗 400°/s；起始姿态由前 12 个有效帧的中立方向拟合（本机录像 `q0=[-14.25,-33.83,-107.67,6.73,0]°`，残差 3.4e-9）。
-- **J5**：`human_arm.measure_forearm_roll` 用右手 `index−pinky` 在垂直前臂平面内的投影、以肘弯平面法向 `u×f` 为零位测滚转；前 12 帧圆中位定中立（本机 −93.08°）；**2026-12-22 起默认用 One-Euro 自适应滤波**（`min_cutoff 1.5 Hz`、`beta 0.08`、`d_cutoff 1.0 Hz`，`--roll-filter lowpass` 可切回旧的固定 3 Hz 低通）+ 400°/s 步长窗；`s5` 由 FK 数值求导得到（+1）。手部点缺失、肘屈曲 <20° 或 `--hold-j5` 时 J5 保持。按当前默认的对比数据见下文“J5 前臂滚转 One-Euro 滤波（RT-05）”；`assets/local_validation_01_gate/` 的归档报告是旧 3 Hz 低通版本。
-- **限位**：从 `software/config/limits.yaml` 的 `geometric` 配置读取（CAD 几何预扫边界减 3° 工程余量）：J1 ±177°、J2 −53.31…159°、J3 ±177°、J4 −130.44…73.81°、J5 ±177°（`simulation` 配置下 72.6% 的帧会被卡住；这些数值均为未实机标定的派生/假设值）。
+- **J1–J4**：把机器人上臂（肩→J3）/ 前臂（J3→J5）单位方向拟合到人体肩→肘、肘→腕方向（躯干系 `right/forward/up` → display 轴），残差加 `0.002·‖q−q_prev‖²` 先验；步长窗 400°/s；起始姿态由标定窗口内有效帧的中立方向拟合（默认 `neutral_frames=12`，可由 `--neutral-frames` 覆盖；本机录像 `q0=[-14.25,-33.83,-107.67,6.73,0]°`，残差 3.4e-9）。窗口有效样本少于 3 时滚转中立仍按窗口计算，但报告写入 `roll_neutral_low_sample` 与 `roll_neutral_warning`（单帧噪声风险见下）。
+- **J5**：`human_arm.measure_forearm_roll` 用右手 `index−pinky`（pinky→index）在垂直前臂平面内的投影、以肘弯平面法向 `u×f` 为零位测有向滚转；标定窗口圆形中位定中立（默认 12 帧，本机 −93.08°）；**2026-12-22 起默认用 One-Euro 自适应滤波**（`min_cutoff 1.5 Hz`、`beta 0.08`、`d_cutoff 1.0 Hz`，`--roll-filter lowpass` 可切回旧的固定 3 Hz 低通）+ 400°/s 步长窗；`s5` 由 FK 数值求导得到（+1）。手部点缺失、肘屈曲 <20° 或 `--hold-j5` 时 J5 保持。按当前默认的对比数据见下文“J5 前臂滚转 One-Euro 滤波（RT-05）”；`assets/local_validation_01_gate/` 的归档报告是旧 3 Hz 低通版本。
+- **J5 零位标定（`--calibrate-j5-zero`）**：把 J5 参考角对齐到人体中立手轴与机器人 `tool0 +x` 的有向对齐（mod 360°；两者都是 pinky→index / tool0 +x 有向向量，不能再折叠到 ±90°，否则镜像时会出现 180° 手腕反向）。标定值写入 `j5.reference_deg` / `calibration.j5_reference_deg`（`derive`/`assumption`：按运动学模型计算，非实机标定），并记录 `j5_reference_source`。镜像时人体滚转增量同时取反。
+- **限位**：从 `software/config/limits.yaml` 的 `geometric` 配置读取（CAD 几何预扫边界减 3° 工程余量）：J1 ±177°、J2 −53.31…159°、J3 ±177°、J4 −130.44…73.81°、J5 ±177°（`simulation` 配置下 72.6% 的帧会被卡住；这些数值均为未实机标定的派生/假设值）。`--elbow-branch negative|positive` 把 J4 限制在直肘位（`elbow_straight_q4_deg≈−28.214°`）一侧，并在边界排除 0.1° 的共线奇异区；`joint_limits_deg` 与 `effective_j4_limits_deg` 报告裁剪后的有效限位，`joint_limits_profile_deg` 保留原始 profile。
 - **校验**：`densify`（≤10 ms、≤0.1°）+ MoveIt `/check_state_validity`。
+
+## 左臂镜像、正面翻转与在线一致性（RT-12）
+
+方向约定：**机器人正面 = 当前运动方向的反方向**。`--mirror` 对躯干系 `(right, forward, up)` 的 right 轴取反，`--front-flip` 对 right 与 forward 轴同时取反；两者都先作用于躯干系、再做 display 逆变换，任意组合都不翻转 up 轴，且可交换。仅 `--mirror` 是 det=−1 反射（右臂→左臂互换），`--front-flip` 是绕垂直轴的 +180° 偏航，与方向约定一致。代码不阻止 `--side left --mirror` 这类双重镜像组合（取决于人体手臂侧与机械臂安装侧，需使用者确认）。
+
+`--side/--mirror/--front-flip/--elbow-branch/--neutral-frames/--calibrate-j5-zero/--no-wrist-gate` 同时存在于离线 `validate_local_position.py` / `posture_follow_preview.py` 与在线 `realtime_engine.PostureEngine` / `realtime_node.py`；在线摘要 JSON 增加 `retargeting` 段。`test_posture_options.py` 在 `mirror+front_flip+elbow_branch=negative+calibrate_j5_zero`、`neutral-frames=1`、`side=left+mirror+no-wrist-gate` 三组参数上验证离线 `solve()` 与 `PostureEngine` 逐帧关节角一致（最大差 0°，状态序列完全一致）。离线与在线只在标定窗口没有有效滚转样本时不同：离线会看整段录像，在线只能用已见帧。`validate_local_position.py --mapping position` 遇到上述 posture-only 参数会直接报错退出（不再静默忽略）。
+
+已知局限与实测（`assets/local_validation_01_gate`，`audit=False`，1,229 帧）：
+
+- **front_flip 限位饱和**：正面翻转在现有几何限位下大部分目标不可达，`S_arm 0.9063 / S_full 0.9254`（基线 0.9999 / 0.9956），J2 全程顶在下限 −53.31°、J4 顶到上限 73.81°，0 求解失败。这是几何限制下的已知饱和结果，不是可用的动作能力；需要更宽限位或实机标定后再评估。
+- **小标定窗口风险**：`--neutral-frames 1` 时单帧噪声直接进入方向与滚转中立（归档滚转中立由 −93.077° 变为 −85.531°，J5 参考变为 −154.299°，方向残差 3.4e-9→4.6e-4，限位余量 19.48°→1.48°）；报告会给出 `roll_neutral_low_sample=true` 与警告字段，建议仅在做受控实验时使用。
+- **J5 零位**：`--calibrate-j5-zero` 在镜像会话上给出有向对齐参考（复核探针/全段 mirror+front_flip+negative 口径为 −146.736°，非镜像 27.110°；具体值随标定 q0 略变），仍属模型派生/假设值，需实机标定确认。
+
+完整记录见知识库 `EXP-0010-left-mirror-front-flip-j5.md` 与 `ADR-0003-phase9-direction-mirror-j5-zero.md`（方向约定、镜像、J5 零位决策）。
 
 本机录像（`assets/local_validation_01_gate/`，1,124 有效帧 / 883 滚转帧）结果：上臂 / 前臂方向误差中位 1e-5°，肘屈曲相关 0.9998（平均差 0.016°），前臂滚转误差中位 0.98° / P95 6.35°；相似度（每帧 `clip(1−|误差|/90°,0,1)` 平均；`S_arm` 三项、`S_full` 四项）**S_arm 99.985%、S_full 99.48%**（位置跟随 69.2% / 73.6%，4 关节原型 99.985% / 97.5%）；33,892 个加密状态 0 碰撞；J5 范围 −29.85…37.52°。RViz 回放标题 / 图例 / 字幕切换为 `posture follow (J1-J5)`（`preview_summary.json` 的 `"mapping":"posture_follow"`、`j5.mode="forearm_roll"`）。
 
