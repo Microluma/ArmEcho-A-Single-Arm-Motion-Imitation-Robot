@@ -25,6 +25,10 @@ import sys
 import numpy as np
 import pytest
 
+# Offline posture solve imports MoveIt/ROS helpers; keep CI (no rclpy) green by
+# skipping this module instead of failing on the missing ROS Python modules.
+pytest.importorskip("rclpy", reason="posture end-to-end tests require ROS 2 rclpy")
+
 PHASE9 = Path(__file__).resolve().parents[1]
 SOFTWARE = PHASE9.parent
 sys.path.insert(0, str(PHASE9 / "scripts"))

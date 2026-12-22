@@ -62,13 +62,12 @@
 | `simulate_joint_limits.py` | `data/joint_dynamics/summary.json` |
 | `validate_online_safety.py` | `data/safety/validation.json` |
 
-pytest（系统 Python；`Phase9_Arm_Retargeting/tests` 新增 `test_phase9_lib.py` 8 项，与 RT-06 更正及 RT-10 集成后 Phase 9 共 76 项）：
+pytest（系统 Python；`Phase9_Arm_Retargeting/tests` 新增 `test_phase9_lib.py` 8 项，与 RT-06 更正、RT-10、RT-12 及镜像/翻转修复并入后 Phase 9 共 89 项）：
 
 | 条件 | 核心 `tests/` | Phase 9 `tests/` | 合并结果 |
 |---|---|---|---|
-| 已 `source /opt/ros/jazzy/setup.bash` + 本地忽略素材齐全 | 33 passed | 76 passed | 109 passed |
-| 已 source + 干净检出（无 `local_validation_01`） | 33 passed | 75 passed, 1 skipped | 108 passed, 1 skipped |
-| 未 source + 本地素材齐全 | 27 passed, 1 skipped | 75 passed, 1 skipped | 102 passed, 2 skipped |
-| 未 source + 干净检出 | 27 passed, 1 skipped | 74 passed, 2 skipped | 101 passed, 3 skipped |
+| 已 `source /opt/ros/jazzy/setup.bash` + 本地忽略素材齐全 | 33 passed | 89 passed | 122 passed |
+| 已 source + 缺 `local_validation_01` | 33 passed | 88 passed, 1 skipped | 121 passed, 1 skipped |
+| 未 source（无 rclpy） | 27 passed, 1 skipped | 79 passed, 3 skipped | 106 passed, 4 skipped |
 
-skip 原因：`tests/test_urdf.py` 缺 `urdf_parser_py`、`test_benchmark_pipeline.py` 缺 `rclpy`、`test_pose_gate.py` 缺本机 `assets/local_validation_01` 忽略素材，均与重构前基线一致。
+skip 原因：`tests/test_urdf.py` 缺 `urdf_parser_py`、`test_benchmark_pipeline.py` 缺 `rclpy`、`test_pose_gate.py` 缺本机 `assets/local_validation_01` 忽略素材、`test_posture_options.py` 在无 rclpy 时整模块跳过（模块级 importorskip）。

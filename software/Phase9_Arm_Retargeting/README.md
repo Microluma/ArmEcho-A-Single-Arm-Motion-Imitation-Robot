@@ -13,7 +13,7 @@
 
 2026-12-21 已按本流程用本机录像从原始视频完整复跑一次（提取 → 分析 → MoveIt 校验 → RViz 回放录制）：当时的位置跟随产物归档在 `assets/local_validation_01_gate/position_follow/`；同一会话按默认映射（姿态模仿 J1–J5）重跑的产物在 `assets/local_validation_01_gate/` 根目录，说明见其中的 `report.md`，回放视频 `rviz_local_validation.mp4`。
 
-回归测试（共 76 项：门限/尺寸对照 6、前臂滚转/滤波 9、One-Euro 滤波 5、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4、关节动力学 9、延迟补偿 5、健壮性回归 4、渲染延迟 5、RT-11 公共库 8；本机 source ROS 且本地素材齐全时 76 passed，公开仓库/CI 干净检出无忽略素材时 75 passed, 1 skipped）：
+回归测试（共 89 项：门限/尺寸对照 6、前臂滚转/滤波 9、One-Euro 滤波 5、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4、关节动力学 9、延迟补偿 5、健壮性回归 4、渲染延迟 5、RT-11 公共库 8、左臂镜像/正面翻转/J5 零位 5、姿态映射选项端到端 8；本机 source ROS 且本地素材齐全时 89 passed，缺被忽略的 `assets/local_validation_01` 时 88 passed, 1 skipped，未 source ROS（无 rclpy）时 79 passed, 3 skipped）：
 
 ```bash
 cd software

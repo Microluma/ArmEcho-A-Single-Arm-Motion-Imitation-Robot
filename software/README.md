@@ -10,7 +10,7 @@
 - `tests/`：对 V1.0 档案数值、POE 公式与 URDF 等价性的回归测试
 - `Phase8_Workspace_Analysis/`、`Phase9_Arm_Retargeting/`：工作空间/奇异性/抓取路径，以及摄像头人体手臂 → 五轴姿态模仿 J1–J5 与实时链路
 
-> **文档状态（2026-12-22）：** 当前权威记录是 `records/五轴机械臂_工程数据与进度总记录_v1.5.docx`（v1.4 为历史原档）。`docs/link_partition.md` 与 `docs/path_planning_readiness.md` 已标注为**历史文档**——其中“暂停导出 Link STL / 尚不能做 MoveIt2 规划”的描述已被后续工作取代，其 Link 划分与缺口清单仍可参考。核心测试数为 **33 项**（见下文“测试”，2026-12-22 加入关节限位配置源后）；Phase 9 另有 **76 项**回归测试（含 RT-01…RT-11 实时链路、健壮性回归与公共库）。
+> **文档状态（2026-12-22）：** 当前权威记录是 `records/五轴机械臂_工程数据与进度总记录_v1.5.docx`（v1.4 为历史原档）。`docs/link_partition.md` 与 `docs/path_planning_readiness.md` 已标注为**历史文档**——其中“暂停导出 Link STL / 尚不能做 MoveIt2 规划”的描述已被后续工作取代，其 Link 划分与缺口清单仍可参考。核心测试数为 **33 项**（见下文“测试”，2026-12-22 加入关节限位配置源后）；Phase 9 另有 **89 项**回归测试（含 RT-01…RT-12 实时链路、左臂镜像/正面翻转/J5 零位、健壮性回归与公共库）。
 
 ## 目录结构
 
@@ -334,7 +334,7 @@ source /opt/ros/jazzy/setup.bash
 - 测试依赖在 `pyproject.toml` 的 `test` extra：`pytest>=7`、`scipy>=1.10`、`urdf_parser_py`。安装：`pip install -e ".[test]"`。
 - `tests/test_urdf.py` 在模块级执行 `pytest.importorskip("urdf_parser_py")`：**缺该包时整个文件计为 1 个 skip**，不会报错。因此未安装 `urdf_parser_py` 时结果应为 `27 passed, 1 skipped`；加载 ROS 2 Jazzy（`urdf_parser_py` 随 `PYTHONPATH` 可用）或 `pip install -e ".[test]"` 安装齐全后为 `33 passed`。
 - 2026-12-22 本机（系统 Python，缺 `urdf_parser_py`）复核：`27 passed, 1 skipped`；在已 `source /opt/ros/jazzy/setup.bash` 的终端里，`urdf_parser_py` 会随 ROS 进入 `PYTHONPATH`，此时为 `33 passed`。
-- Phase 9 的回归测试单列，不计入上面的 33 项：`/usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests`，共 76 项（门限对照 6 + 前臂滚转/滤波 9 + One-Euro 5 + 限位配置 2 + 门限敏感度 2 + 流程基准 3 + 在线安全 5 + 实时引擎 4 + 实时节点 5 + 节拍回放 4 + 关节动力学 9 + 延迟补偿 5 + 健壮性回归 4 + 渲染延迟 5 + RT-11 公共库 8）。本机 source ROS 且本地素材齐全时 76 passed（缺 rclpy 时 1 skipped）；干净检出无忽略素材时 75 passed, 1 skipped（缺 rclpy 时 2 skipped）。
+- Phase 9 的回归测试单列，不计入上面的 33 项：`/usr/bin/python3 -m pytest -q -rs Phase9_Arm_Retargeting/tests`，共 89 项（门限对照 6 + 前臂滚转/滤波 9 + One-Euro 5 + 限位配置 2 + 门限敏感度 2 + 流程基准 3 + 在线安全 5 + 实时引擎 4 + 实时节点 5 + 节拍回放 4 + 关节动力学 9 + 延迟补偿 5 + 健壮性回归 4 + 渲染延迟 5 + RT-11 公共库 8 + 左臂镜像/正面翻转/J5 零位 5 + 姿态映射选项端到端 8）。本机 source ROS 且本地素材齐全时 89 passed；缺被忽略的 `assets/local_validation_01` 时 88 passed, 1 skipped；未 source ROS（无 rclpy）时 79 passed, 3 skipped（`test_posture_options.py` 整模块跳过、流程图基准用例跳过）。
 
 测试覆盖：
 
