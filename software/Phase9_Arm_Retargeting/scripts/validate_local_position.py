@@ -77,15 +77,20 @@ def main():
     ap.add_argument("--side", choices=("right", "left"), default=None,
                     help="posture only: human arm side to read (default: config side)")
     ap.add_argument("--mirror", action="store_true",
-                    help="posture only: mirror the human arm left-right for the left-handed robot arm")
+                    help="posture only: mirror the human arm left-right for the left-handed robot arm "
+                         "and negate forearm roll")
     ap.add_argument("--front-flip", action="store_true",
-                    help="posture only: turn targets 180 deg about the robot vertical axis")
+                    help="posture only: turn targets 180 deg about the robot vertical axis (front is "
+                         "opposite current reach); can saturate geometric limits on the archived session")
     ap.add_argument("--elbow-branch", choices=("any", "positive", "negative"), default="any",
-                    help="posture only: restrict J4 to one side of the straight-elbow pose")
+                    help="posture only: restrict J4 to one side of the straight-elbow pose "
+                         "(negative = left-arm natural flex; collinear boundary excluded by 0.1 deg)")
     ap.add_argument("--neutral-frames", type=int, default=None,
-                    help="posture only: initial gate calibration frames (1 for an action video)")
+                    help="posture only: initial gate calibration frames (default from config; "
+                         "small windows are flagged in the report)")
     ap.add_argument("--calibrate-j5-zero", action="store_true",
-                    help="posture only: align J5 zero with the mirrored human neutral hand orientation")
+                    help="posture only: align J5 reference with the directed (mirrored) human neutral "
+                         "hand axis (mod 360 deg)")
     ap.add_argument("--no-wrist-gate", dest="wrist_gate", action="store_false",
                     help="posture only: disable the wrist confidence/palm-overlap gate")
     args = ap.parse_args()

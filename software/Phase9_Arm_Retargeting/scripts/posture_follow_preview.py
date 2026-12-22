@@ -88,7 +88,11 @@ def elbow_straight_q4(shape):
     """J4 angle (rad) at which the upper arm and forearm links are collinear.
 
     The search interval is the configured geometric J4 range from limits.yaml
-    (derived CAD prescan bounds), not a hard-coded window.
+    (derived CAD prescan bounds), not a hard-coded window.  It intentionally
+    does not depend on the ``limits`` profile passed to ``solve()``: the
+    straight-elbow pose is a property of the kinematic model, and the current
+    simulation profile's J4 range contains the same root.  The reported field
+    keeps the geometric value even when another profile is solved.
     """
     from scipy.optimize import minimize_scalar
 
