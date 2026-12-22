@@ -180,4 +180,6 @@ export ROS_DOMAIN_ID=88 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 ros2 launch Phase9_Arm_Retargeting/scripts/realtime_preview.launch.py camera_index:=0
 ```
 
-也可以分进程运行：`vision_stream.py --video <clip> | realtime_node.py --no-ros`，或用 `realtime_node.py --poses <pose_frames.jsonl> --pace 1.0` 回放归档关键点。`--spawn-*` 默认使用 `Phase9_Arm_Retargeting/.venv/bin/python`，可用 `--vision-python` 覆盖。本机实测（训练视频 300 帧 / 25 fps）：推理中位 16.9 ms / P95 20.7 ms，端到端帧龄中位 21.8 ms / P95 30.1 ms，引擎单帧 4.2 / 8.4 ms；启动标定单帧 1.34 s，期间最新帧队列丢弃 32 帧过期帧，队列等待保持 < 32 ms。完整数据见 `data/realtime_online/README.md` 与 `summary_training_video.json`。
+也可以分进程运行：`vision_stream.py --video <clip> | realtime_node.py --no-ros`，或用 `realtime_node.py --poses <pose_frames.jsonl> --pace 1.0` 回放归档关键点。`--spawn-*` 默认使用 `Phase9_Arm_Retargeting/.venv/bin/python`，可用 `--vision-python` 覆盖。本机实测（训练视频 300 帧 / 25 fps）：推理中位 16.9 ms / P95 20.7 ms，端到端帧龄中位 22.3 ms / P95 29.2 ms，引擎单帧 4.2 / 7.6 ms；启动标定单帧 1.34 s，期间最新帧队列丢弃 32 帧过期帧，队列等待保持 < 32 ms。完整数据见 `data/realtime_online/README.md` 与 `summary_training_video.json`。
+
+`realtime_node.py` 默认对每个已标定帧执行 `online_safety.SafetyChecker`（RT-04）：关节限位、±400°/s 步长窗、link4/link5 对 base_link 的净空（默认 4 mm 裕量）、5 维任务雅可比条件数，以及 Phase 8 工作空间体素诊断；违规时保持上一安全位姿并计数，MoveIt `/check_state_validity` 只保留在离线审计。同一 300 帧运行中 257 次检查 0 拦截、最小净空 102 mm；离线审计对 33,892 个加密状态与归档 MoveIt 的 0 碰撞一致，单帧检查 0.35 ms 中位 / 0.38 ms P95，Sobol 100k 碰撞样本 100% 召回（详见 `data/safety/README.md`）。

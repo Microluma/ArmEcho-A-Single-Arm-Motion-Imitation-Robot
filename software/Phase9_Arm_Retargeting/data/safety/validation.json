@@ -1,0 +1,84 @@
+{
+  "checker": {
+    "proxy_path": "/home/rog/newworkspace/armecho-realtime-engine/software/Phase9_Arm_Retargeting/data/safety/collision_proxy.npz",
+    "clearance_margin_mm": 4.0,
+    "limits_deg": [
+      [
+        -177.0,
+        177.0
+      ],
+      [
+        -53.31,
+        159.0
+      ],
+      [
+        -177.0,
+        177.0
+      ],
+      [
+        -130.44,
+        73.81
+      ],
+      [
+        -177.0,
+        177.0
+      ]
+    ],
+    "rate_limit_deg_s": 400.0,
+    "characteristic_length_m": 0.1,
+    "near_singular_ratio": 0.01
+  },
+  "dense_trajectory": {
+    "source": "/home/rog/newworkspace/armecho-realtime-engine/software/Phase9_Arm_Retargeting/assets/local_validation_01_gate",
+    "states": 33892,
+    "archived_moveit_dense_collision_states": 0,
+    "archived_moveit_checked_states": 33892,
+    "self_collision_states": 0,
+    "limit_violations": 0,
+    "step_violations": 0,
+    "all_ok": true,
+    "matches_archived_moveit": true,
+    "near_singular_frames": 18636,
+    "workspace_unsupported_frames": 367,
+    "min_clearance_mm": 105.0,
+    "min_condition": 44.00747692862294,
+    "check_timing_ms": {
+      "n": 33892,
+      "median_ms": 0.3469555003903224,
+      "p95_ms": 0.37737104976258706,
+      "max_ms": 0.9160360004898394
+    },
+    "below_1ms": true
+  },
+  "sobol_100k": {
+    "positives_total": 520,
+    "negatives_total": 99480,
+    "positives_checked": 520,
+    "negatives_checked": 20000,
+    "negative_seed": 20261222,
+    "true_positive": 520,
+    "false_positive": 7,
+    "false_negative": 0,
+    "true_negative": 19993,
+    "recall": 1.0,
+    "precision": 0.9867172675521821,
+    "false_positive_rate": 0.00035,
+    "min_clearance_of_positives_mm": 0.0
+  },
+  "extra_labels": {
+    "path": "/home/rog/.hermes/cache/scratch/collision_labels_geom.npz",
+    "positives_total": 1686,
+    "negatives_total": 260458,
+    "positives_checked": 1686,
+    "negatives_checked": 20000,
+    "negative_seed": 20261222,
+    "true_positive": 1686,
+    "false_positive": 10,
+    "false_negative": 0,
+    "true_negative": 19990,
+    "recall": 1.0,
+    "precision": 0.9941037735849056,
+    "false_positive_rate": 0.0005,
+    "min_clearance_of_positives_mm": 0.0
+  }
+}
