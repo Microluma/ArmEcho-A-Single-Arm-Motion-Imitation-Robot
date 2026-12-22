@@ -26,22 +26,28 @@ Differences from the batch solve (edge cases only, documented on purpose):
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 from time import perf_counter
 from xml.etree import ElementTree as ET
 
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from arm5dof.se3 import se3_exp
-from human_arm import measure_forearm_roll, read_frames
-from pose_gate import CONFIDENCE, NEUTRAL_FRAMES, GateTracker
-from posture_follow_preview import (DEFAULT_PRIOR_WEIGHT, DEFAULT_RATE_DEG_S,
-                                    GEOMETRIC_LIMITS_DEG, J5_REFERENCE_DEG, ROLL_CUTOFF_HZ,
-                                    calibrate, fit_directions, j5_sign, settings, wrap_deg)
-from workspace_core import audited_model
-
 PROJECT = Path(__file__).resolve().parents[1]
 SOFTWARE = PROJECT.parent
+# Allow running the online scripts directly (python3 Phase9/scripts/realtime_node.py).
+for _entry in (SOFTWARE, SOFTWARE / "Phase8_Workspace_Analysis/scripts"):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+from arm5dof.se3 import se3_exp  # noqa: E402
+from human_arm import measure_forearm_roll, read_frames  # noqa: E402
+from pose_gate import CONFIDENCE, NEUTRAL_FRAMES, GateTracker  # noqa: E402
+from posture_follow_preview import (DEFAULT_PRIOR_WEIGHT, DEFAULT_RATE_DEG_S,  # noqa: E402
+                                    GEOMETRIC_LIMITS_DEG, J5_REFERENCE_DEG, ROLL_CUTOFF_HZ,
+                                    calibrate, fit_directions, j5_sign, settings, wrap_deg)
+from workspace_core import audited_model  # noqa: E402
+
 URDF = SOFTWARE / "ros2_ws/src/arm5dof_description/urdf/arm_5dof.urdf"
 
 

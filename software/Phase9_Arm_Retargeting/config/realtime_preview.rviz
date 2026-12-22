@@ -1,0 +1,83 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Floor
+      Enabled: true
+      Alpha: 0.30
+      Cell Size: 0.25
+      Plane Cell Count: 8
+      Color: 132; 149; 164
+      Plane: XY
+      Reference Frame: <Fixed Frame>
+      Value: true
+    - Class: rviz_default_plugins/RobotModel
+      Name: Existing Arm Visual Meshes
+      Enabled: true
+      Alpha: 1
+      Collision Enabled: false
+      Description Source: Topic
+      Description Topic:
+        Depth: 1
+        Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /phase9/realtime/robot_description
+      Visual Enabled: true
+      Value: true
+    - Class: rviz_default_plugins/RobotModel
+      Name: MoveIt Collision Geometry
+      Enabled: false
+      Alpha: 0.65
+      Collision Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Depth: 1
+        Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /phase9/realtime/robot_description
+      Visual Enabled: false
+      Value: false
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Target and Actual TCP
+      Enabled: true
+      Topic:
+        Depth: 1
+        Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /phase9/realtime/markers
+      Value: true
+  Global Options:
+    Background Color: 29; 37; 46
+    Fixed Frame: display_world
+    Frame Rate: 45
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/FocusCamera
+  Transformation:
+    Current:
+      Class: rviz_default_plugins/TF
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 1.61
+      Focal Point:
+        X: 0.02
+        Y: 0.29
+        Z: 1.04
+      Pitch: 0.22
+      Target Frame: <Fixed Frame>
+      Yaw: 4.68
+Window Geometry:
+  Height: 850
+  Width: 1350
+  X: 80
+  Y: 80

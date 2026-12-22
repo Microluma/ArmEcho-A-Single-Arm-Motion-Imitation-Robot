@@ -1,0 +1,103 @@
+{
+  "processed": 268,
+  "frames_read": 300,
+  "malformed_lines": 0,
+  "dropped_by_queue": 32,
+  "max_frames": null,
+  "calibrated": true,
+  "calibration": {
+    "direction_residual": 3.512942913337408e-09,
+    "min_limit_margin_deg": 41.19776314717361,
+    "roll_neutral_deg": -40.570980451474846,
+    "j5_sign": 1.0,
+    "roll_available": true
+  },
+  "status_counts": {
+    "calibrating": 11,
+    "tracking": 257
+  },
+  "solver_failed_frames": [],
+  "latency_ms": {
+    "end_to_end_from_capture": {
+      "n": 268,
+      "median_ms": 21.806320499999998,
+      "p95_ms": 30.060666449999992,
+      "max_ms": 1355.383156,
+      "mean_ms": 26.535026626865676
+    },
+    "queue_wait": {
+      "n": 268,
+      "median_ms": 0.11270050000000001,
+      "p95_ms": 0.1758223,
+      "max_ms": 27.911984,
+      "mean_ms": 0.2134228619402985
+    },
+    "engine_total": {
+      "n": 268,
+      "median_ms": 4.227202500260319,
+      "p95_ms": 8.410297749833262,
+      "max_ms": 1341.2513590001254,
+      "mean_ms": 9.63569157460397
+    }
+  },
+  "stages_ms": {
+    "gate": {
+      "n": 268,
+      "median_ms": 0.4074974995091907,
+      "p95_ms": 0.682393950091864,
+      "max_ms": 1.246384999831207,
+      "mean_ms": 0.4346498992346362
+    },
+    "roll": {
+      "n": 268,
+      "median_ms": 0.16272699986075168,
+      "p95_ms": 0.30907670020496875,
+      "max_ms": 0.7285609999598819,
+      "mean_ms": 0.17874463063306584
+    },
+    "calibrate": {
+      "n": 268,
+      "median_ms": 0.0,
+      "p95_ms": 0.0,
+      "max_ms": 1338.0628619997879,
+      "mean_ms": 4.992771873133536
+    },
+    "filter": {
+      "n": 268,
+      "median_ms": 0.00808000004326459,
+      "p95_ms": 0.014025899872649456,
+      "max_ms": 0.022479999643110204,
+      "mean_ms": 0.00840694401088499
+    },
+    "solve": {
+      "n": 268,
+      "median_ms": 3.627282999786985,
+      "p95_ms": 7.319240749939124,
+      "max_ms": 11.681076000058965,
+      "mean_ms": 3.981716529843557
+    },
+    "total": {
+      "n": 268,
+      "median_ms": 4.227202500260319,
+      "p95_ms": 8.410297749833262,
+      "max_ms": 1341.2513590001254,
+      "mean_ms": 9.63569157460397
+    }
+  },
+  "pacing": {
+    "first_source_time_s": 0.016,
+    "last_source_time_s": 11.96,
+    "wall_span_s": 17.463050719999956,
+    "active_span_s": 11.938042582,
+    "processed_hz": 22.449241419534417
+  },
+  "ros": {
+    "enabled": false,
+    "namespace": "/phase9/realtime"
+  },
+  "image_scale": [
+    848.0,
+    478.0
+  ],
+  "vision_returncode": 0
+}

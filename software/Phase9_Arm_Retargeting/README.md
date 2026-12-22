@@ -165,3 +165,19 @@ PYTHONPATH="$PWD:$PWD/Phase8_Workspace_Analysis/scripts:$PYTHONPATH" \
 ### 人体中立姿态对齐
 
 录制回放可在 TCP 位置目标上加入上臂和前臂方向偏好。离线比较固定起步姿态、中立方向优先和平衡设置，并分别检查位置误差、方向误差和自碰撞。使用 `scripts/align_recorded_posture.py`，输入是已完成髋点缓存对照的本机会话。回放时指定生成的 `posture_balanced` 或 `posture_alignment` 目录。
+
+## 在线实时链路（RT-03）
+
+`scripts/vision_stream.py`（Phase 9 `.venv`，依赖 `mediapipe` + `opencv`）负责采集与 MediaPipe LIVE_STREAM 推理；`scripts/latest_mailbox.py` 是只保留最新帧的单槽队列；`scripts/realtime_node.py`（系统 Python，可选 ROS 2）把姿态帧送入 `realtime_engine.PostureEngine`，在 `/phase9/realtime/*` 发布 `JointState` 与状态 `MarkerArray`，并输出在线摘要 JSON。采集线程覆盖旧帧而不是排队，推理或标定变慢时延迟不累积。
+
+```bash
+# 无 ROS：直接把视频喂进在线链路，输出摘要 JSON
+/usr/bin/python3 Phase9_Arm_Retargeting/scripts/realtime_node.py --no-ros \
+  --spawn-video <clip.mp4> --vision-max-frames 300
+
+# 摄像头 + RViz（隔离域）
+export ROS_DOMAIN_ID=88 ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+ros2 launch Phase9_Arm_Retargeting/scripts/realtime_preview.launch.py camera_index:=0
+```
+
+也可以分进程运行：`vision_stream.py --video <clip> | realtime_node.py --no-ros`，或用 `realtime_node.py --poses <pose_frames.jsonl> --pace 1.0` 回放归档关键点。`--spawn-*` 默认使用 `Phase9_Arm_Retargeting/.venv/bin/python`，可用 `--vision-python` 覆盖。本机实测（训练视频 300 帧 / 25 fps）：推理中位 16.9 ms / P95 20.7 ms，端到端帧龄中位 21.8 ms / P95 30.1 ms，引擎单帧 4.2 / 8.4 ms；启动标定单帧 1.34 s，期间最新帧队列丢弃 32 帧过期帧，队列等待保持 < 32 ms。完整数据见 `data/realtime_online/README.md` 与 `summary_training_video.json`。
