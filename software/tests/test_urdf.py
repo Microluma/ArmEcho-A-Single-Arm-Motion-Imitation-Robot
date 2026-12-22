@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -154,6 +155,31 @@ def test_every_link_frame_origin_is_on_its_joint_axis():
     np.testing.assert_allclose(model.joints[1].omega, [1.0, 0.0, 0.0], atol=1e-12)
 
 
+_NUMBER = re.compile(r"[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?")
+
+
+def _assert_same_urdf_text(generated: str, checked_in: str) -> None:
+    """Compare generated URDF text, allowing only tiny numeric differences.
+
+    Different NumPy/BLAS builds can leave residuals such as 2.8e-17 where
+    another build writes exactly 0.  Structure must match line for line and
+    every numeric token must agree to within 1e-9 relative / 1e-12 absolute.
+    """
+    generated_lines = generated.splitlines()
+    checked_lines = checked_in.splitlines()
+    assert len(generated_lines) == len(checked_lines)
+    for number, (new, old) in enumerate(zip(generated_lines, checked_lines), 1):
+        if new == old:
+            continue
+        assert _NUMBER.sub("#", new) == _NUMBER.sub("#", old), (
+            f"structural difference on line {number}:\n{old}\n{new}"
+        )
+        for a, b in zip(_NUMBER.findall(new), _NUMBER.findall(old)):
+            assert np.isclose(float(a), float(b), rtol=1e-9, atol=1e-12), (
+                f"numeric difference on line {number}: {b} vs {a}"
+            )
+
+
 def test_default_cli_places_cad_meshes_and_adds_tcp(tmp_path):
     project = Path(__file__).resolve().parents[1]
     destination = tmp_path / "arm_5dof.urdf"
@@ -162,7 +188,9 @@ def test_default_cli_places_cad_meshes_and_adds_tcp(tmp_path):
         check=True,
     )
     checked_in = project / "ros2_ws/src/arm5dof_description/urdf/arm_5dof.urdf"
-    assert destination.read_bytes() == checked_in.read_bytes()
+    _assert_same_urdf_text(
+        destination.read_text(encoding="utf-8"), checked_in.read_text(encoding="utf-8")
+    )
     urdf = URDF.from_xml_string(destination.read_bytes())
     model = load_robot_model()
 
