@@ -32,7 +32,9 @@ for _entry in (SCRIPTS, SOFTWARE, SOFTWARE / "Phase8_Workspace_Analysis/scripts"
     if str(_entry) not in sys.path:
         sys.path.insert(0, str(_entry))
 
-from human_arm import read_frames  # noqa: E402
+from phase9_lib.archive import load_pose_frames  # noqa: E402
+from phase9_lib.metrics import (component_similarity, step_window_deg,  # noqa: E402
+                                time_shift_lag_ms)
 from pose_gate import track_signals  # noqa: E402
 from posture_follow_preview import (DEFAULT_RATE_DEG_S, ONE_EURO_BETA,  # noqa: E402
                                     ONE_EURO_D_CUTOFF_HZ, ONE_EURO_MIN_CUTOFF_HZ,
@@ -45,33 +47,16 @@ DEFAULT_IMAGE_SCALE = np.array([1280., 720.], dtype=np.float32)
 
 def simulate_j5(signal, times, valid, rate_limit_deg_s=DEFAULT_RATE_DEG_S):
     """Apply the same step window as the engine (sign = +1 for this session)."""
-    q = np.zeros(len(times))
-    for i in range(len(times)):
-        dt = times[i] - times[i - 1] if i else 0.
-        step = np.deg2rad(rate_limit_deg_s * dt)
-        if i > 0 and valid[i]:
-            q[i] = np.clip(np.deg2rad(signal[i]), q[i - 1] - step, q[i - 1] + step)
-        else:
-            q[i] = q[i - 1] if i else 0.
-    return np.rad2deg(q)
+    return step_window_deg(signal, times, valid, rate_limit_deg_s)
 
 
 def time_shift_lag(robot_deg, human_deg, ok, times, max_lag_s=0.2, step_s=0.005):
     """Lag (ms) at which robot matches earlier human roll; positive = lagging."""
-    grid = np.arange(times[0], times[-1], step_s)
     human = np.rad2deg(np.unwrap(np.deg2rad(np.where(ok, human_deg, 0.))))
-    human = np.where(ok, human, np.nan)
     robot = np.rad2deg(np.unwrap(np.deg2rad(robot_deg)))
-    human_grid = np.interp(grid, times[ok], human[ok])
-    robot_grid = np.interp(grid, times[ok], robot[ok])
-    best = None
-    for shift in range(int(max_lag_s / step_s) + 1):
-        a = robot_grid[shift:]
-        b = human_grid[:len(human_grid) - shift] if shift else human_grid
-        error = float(np.median(np.abs(a - b)))
-        if best is None or error < best[0]:
-            best = (error, shift * step_s * 1000.)
-    return best[1]
+    return time_shift_lag_ms(times, human, robot, mask=ok, max_lag_s=max_lag_s,
+                             step_s=step_s, reduction="median",
+                             grid_range=(times[0], times[-1]))
 
 
 def metrics(signal, times, valid, human_delta, similarity_reference=None):
@@ -79,7 +64,7 @@ def metrics(signal, times, valid, human_delta, similarity_reference=None):
     ok = valid & np.isfinite(human_delta)
     error = np.abs(wrap_deg(q[ok] - human_delta[ok]))
     steps = np.abs(np.diff(q))
-    s_roll = float(np.mean(np.clip(1. - error / 90., 0., 1.)))
+    s_roll = component_similarity(error)
     block = {
         "roll_error_deg": {"median": float(np.median(error)),
                            "p95": float(np.percentile(error, 95)),
@@ -104,9 +89,7 @@ def metrics(signal, times, valid, human_delta, similarity_reference=None):
 
 def evaluate(session=DEFAULT_SESSION, *, image_scale=DEFAULT_IMAGE_SCALE, sweep=False):
     session = Path(session)
-    with (session / "pose_frames.jsonl").open(encoding="utf-8") as stream:
-        frames = list(read_frames(stream))
-    times = np.array([frame["source_time_ms"] for frame in frames]) / 1000.
+    frames, times = load_pose_frames(session)
     tracked = track_signals(frames, frames, times, np.asarray(image_scale, dtype=np.float32))
     valid = tracked["status"] == "tracking"
     first = int(np.flatnonzero(valid)[0])

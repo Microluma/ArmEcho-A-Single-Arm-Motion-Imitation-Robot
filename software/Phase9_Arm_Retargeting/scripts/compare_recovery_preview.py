@@ -9,9 +9,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 import rclpy
 
-from arm5dof.limits import load_limits, simulation_bounds_array
+from arm5dof.limits import simulation_bounds_array
 from collision_filter import live_collisions
 from diagnose_position_preview import classify, error_distribution
+from phase9_lib.limits import simulation_limits_rad
 from plan_grasp_paths import active_model, densify
 from solve_position_preview import OUT, PROJECT, RECORDING, WORKSPACE, solve_frame, tcp_position
 from workspace_core import audited_model, evaluate_batch
@@ -24,9 +25,8 @@ ERROR_BAND_MM = 5.
 
 def recovery_targets(duration, t, status, raw, q_initial, settings, model, tcp, bounds):
     q = q_initial.copy()
-    margin = np.deg2rad(load_limits().safety_margin.value)
-    lower_limit = bounds[:, 0] + margin
-    upper_limit = bounds[:, 1] - margin
+    limits = simulation_limits_rad()
+    lower_limit, upper_limit = limits[:, 0], limits[:, 1]
     commands = raw.copy()
     positions, saturations = [], []
     start_time = None

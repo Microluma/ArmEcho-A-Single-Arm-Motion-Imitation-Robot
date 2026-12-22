@@ -10,7 +10,8 @@ import rclpy
 from scipy.spatial.transform import Rotation
 
 from collision_filter import live_collisions
-from arm5dof.limits import load_limits, simulation_bounds_array
+from arm5dof.limits import simulation_bounds_array
+from phase9_lib.limits import simulation_limits_rad
 from diagnose_position_preview import error_distribution, independent_check
 from human_arm import DiagnosticPreview, measure_arm, normed, pose_record
 from plan_grasp_paths import active_model, densify
@@ -69,8 +70,8 @@ def follow(fixture, model, tcp, bounds, settings, display):
     baseline = DiagnosticPreview(settings["neutral_frames"])
     q = np.deg2rad(settings["reference_q_deg"])
     anchor = tcp_position(model, tcp, q)
-    margin = np.deg2rad(load_limits().safety_margin.value)
-    lower, upper = bounds[:, 0] + margin, bounds[:, 1] - margin
+    limits = simulation_limits_rad()
+    lower, upper = limits[:, 0], limits[:, 1]
     q_all, target, status, at_limit = [], [], [], []
     for i, frame in enumerate(fixture):
         arm = measure_arm(frame, settings["side"], settings["confidence_threshold"])
@@ -168,9 +169,9 @@ def main():
             scenes[name] = (t, q, target, actual, status, measured)
             if witness_summary is None:
                 moving = np.flatnonzero((t >= NEUTRAL_S) & (t <= NEUTRAL_S + duration))
-                reserve = np.deg2rad(load_limits().safety_margin.value)
+                limits = simulation_limits_rad()
                 static = np.array([independent_check(model, tcp, target[i], q[i],
-                                                     bounds[:, 0] + reserve, bounds[:, 1] - reserve)
+                                                     limits[:, 0], limits[:, 1])
                                    for i in moving])
                 point_error = np.linalg.norm(evaluate_batch(model, tcp, static)[0] - target[moving], axis=1) * 1000
                 witness_collision = live_collisions(node, static)

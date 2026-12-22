@@ -68,9 +68,10 @@ def test_solve_timing_reproduces_archived_metrics():
         pytest.skip("archived local validation session not present")
     from posture_follow_preview import solve
     timing = {}
-    # The archived preview_summary/npz baseline was generated with the legacy
-    # fixed 3 Hz low-pass; compare against the same filter mode.
+    # The archived preview_summary.json is the 3 Hz low-pass baseline; RT-05 made
+    # One-Euro the default, so reproduce the archive with the legacy filter.
     arrays, report = solve(session, audit=False, timing=timing, roll_filter="lowpass")
+    assert report["j5"]["roll_filter"] == "lowpass"
     assert len(timing["gate_frames"]) == report["frames"]
     assert len(timing["solve_frames"]) == report["frames"]
     for name in ("read_parse", "gate_track", "setup", "targets_neutral", "calibration",
@@ -83,6 +84,19 @@ def test_solve_timing_reproduces_archived_metrics():
     assert report["frames"] == 1229 and report["trusted_frames"] == 1124
     assert report["forearm_roll"]["tracked_frames"] == 883
     assert arrays["position_preview_rad"].shape == (1229, 5)
+
+    # Exercise the gate scan's solver adapter against the same archived baseline.
+    from scan_gate_sensitivity import (DEFAULTS, capture_scale, find_hints,
+                                       posture_similarity, read_session)
+
+    frames, times, _ = read_session(session)
+    hints, _ = find_hints(session, frames)
+    scale, _ = capture_scale(session)
+    _, _, scan_report = posture_similarity(
+        session, frames, hints, times, scale, DEFAULTS, DEFAULTS["neutral_frames"],
+    )
+    assert scan_report["j5"]["roll_filter"] == "lowpass"
+    assert scan_report["similarity"] == report["similarity"]
 
 
 if __name__ == "__main__":

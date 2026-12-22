@@ -21,6 +21,8 @@ from time import perf_counter, sleep
 import numpy as np
 
 from human_arm import read_frames
+from phase9_lib.archive import load_preview_archive, resolve_image_scale
+from phase9_lib.metrics import summarize_ms as _metric_summary
 from realtime_engine import PostureEngine
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -32,12 +34,7 @@ INFERENCE_REFERENCE_MS = {"p50_ms": 10.6, "p95_ms": 17.2,
 
 
 def summarize_ms(values):
-    values = np.asarray(list(values), dtype=float)
-    if not len(values):
-        return {"n": 0}
-    return {"n": int(len(values)), "median_ms": float(np.median(values)),
-            "p95_ms": float(np.percentile(values, 95)), "max_ms": float(values.max()),
-            "mean_ms": float(values.mean())}
+    return _metric_summary(values, mean=True)
 
 
 def angular_error_deg(a, b):
@@ -92,11 +89,7 @@ def estimate_tracking_lag(robot_dirs, human_dirs, times, *, max_lag_s=0.5):
 def _resolve_image_scale(session, image_scale, hints=None):
     if image_scale is not None:
         return np.asarray(image_scale, dtype=np.float32)
-    try:
-        from analyze_validation_session import image_scale as read_scale
-    except ImportError:
-        return None
-    return read_scale(Path(session), hints)
+    return resolve_image_scale(Path(session), hints)
 
 
 def run_bench(session, *, image_scale=None, speed=1.0, jitter_ms=0.0, drop_rate=0.0,
@@ -180,9 +173,9 @@ def run_bench(session, *, image_scale=None, speed=1.0, jitter_ms=0.0, drop_rate=
     if archive and max_frames is None:
         npz = session / "local_tcp_preview.npz"
         if npz.is_file() and scale is not None:
-            with np.load(npz) as data:
-                q_ref = data["position_preview_rad"]
-                status_ref = data["status"]
+            data = load_preview_archive(session)
+            q_ref = data["position_preview_rad"]
+            status_ref = data["status"]
             status = np.array([result["status"] for result in results])
             if len(q_ref) == len(results):
                 mask = status_ref == "tracking"
