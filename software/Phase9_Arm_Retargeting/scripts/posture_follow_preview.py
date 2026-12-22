@@ -62,6 +62,19 @@ def settings():
     return preview, phase8["upright_display"]
 
 
+def elbow_straight_q4(shape):
+    """J4 angle (rad) at which the upper arm and forearm links are collinear."""
+    from scipy.optimize import minimize_scalar
+
+    def bend(q4):
+        probe = np.zeros(5)
+        probe[3] = q4
+        u, f = shape.tcp_and_segments(probe)[1]
+        return float(np.arccos(np.clip(u @ f, -1., 1.)))
+
+    return float(minimize_scalar(bend, bounds=(-1.2, 0.2), method="bounded").x)
+
+
 def fit_directions(shape, seed, target, bias, prior_weight, lower, upper, max_nfev=120):
     """Least-squares fit of q to the two unit segment directions with a prior on bias."""
     def residual(q):
@@ -123,12 +136,12 @@ def j5_sign(shape, model, q):
     return 1. if float(wrap_deg(delta)) > 0 else -1.
 
 
-def roll_targets(hints, window, confidence=CONFIDENCE):
+def roll_targets(hints, window, side="right", confidence=CONFIDENCE):
     """Human forearm roll per frame (deg) and the neutral-relative delta series."""
     count = len(hints)
     phi = np.full(count, np.nan)
     for i, frame in enumerate(hints):
-        observation = measure_forearm_roll(frame, "right", confidence)
+        observation = measure_forearm_roll(frame, side, confidence)
         if observation["status"] == "visible":
             phi[i] = observation["roll_deg"]
     finite = np.isfinite(phi)
@@ -238,7 +251,8 @@ def similarity_summary(upper_error, forearm_error, elbow_error, roll_error):
 
 def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_PRIOR_WEIGHT,
           limits="geometric", hold_j5=False, audit=True, timing=None,
-          roll_filter=DEFAULT_ROLL_FILTER):
+          roll_filter=DEFAULT_ROLL_FILTER, side=None, mirror=False, front_flip=False,
+          elbow_branch="any"):
     """Compute the posture-follow trajectory (J1-J5) and its metrics.
 
     When ``timing`` is a dict it is filled with the seconds spent in each stage
@@ -270,9 +284,11 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
     frames, t, stages = read_session(session)
     lap("read_parse")
     hints, hint_source = find_hints(session, frames)
+    if side is None:
+        side = yaml.safe_load((PROJECT / "config/position_preview.yaml").read_text()).get("side", "right")
     scale = image_scale(session, hints)
     tracked = track_signals(frames, hints, t, scale,
-                            timing=timing["gate_frames"] if timed else None)
+                            timing=timing["gate_frames"] if timed else None, side=side)
     valid = tracked["status"] == "tracking"
     segments = tracked["segments"]
     count = len(t)
@@ -292,14 +308,32 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
         joint_limits = sim_bounds + np.array([[joint_margin, -joint_margin]])
     else:
         raise ValueError(f"Unknown joint limits profile: {limits}")
-    lower, upper = joint_limits[:, 0], joint_limits[:, 1]
+    lower, upper = joint_limits[:, 0].copy(), joint_limits[:, 1].copy()
+    if elbow_branch != "any":
+        straight_q4 = elbow_straight_q4(shape)
+        if elbow_branch == "positive":
+            lower[3] = max(lower[3], straight_q4)
+        elif elbow_branch == "negative":
+            upper[3] = min(upper[3], straight_q4)
+        else:
+            raise ValueError(f"Unknown elbow_branch: {elbow_branch}")
     lap("setup")
 
     # Human targets in the base frame: human (torso frame = display axes) -> base
     targets = np.full((count, 2, 3), np.nan)
     for i in range(count):
         if np.isfinite(segments[i, 0]).all():
-            targets[i] = display.inv().apply(segments[i])
+            segment = segments[i]
+            if mirror:
+                segment = segment.copy()
+                segment[:, 0] *= -1.0
+            vector = display.inv().apply(segment)
+            if front_flip:
+                # Robot front is opposite the arm's current reach direction:
+                # turn the target 180 deg about the robot vertical/base yaw axis.
+                vector = vector.copy()
+                vector[:, :2] *= -1.0
+            targets[i] = vector
     ok = valid & np.isfinite(targets[:, 0, 0])
 
     first = int(np.flatnonzero(valid)[0])
@@ -316,11 +350,14 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
 
     # Forearm roll targets for J5: human deltas at tracking frames, smoothed by
     # the selected causal roll filter (One-Euro by default, 3 Hz lowpass legacy).
-    roll = roll_targets(hints, window)
+    roll = roll_targets(hints, window, side=side)
+    human_delta_series = roll["delta_deg"]
+    if mirror:
+        human_delta_series = -human_delta_series
     roll_available = bool(np.isfinite(roll["neutral_deg"])) and not hold_j5
     sign = j5_sign(shape, model, q0)
     if roll_available:
-        roll_target = np.where(ok, roll["delta_deg"], np.nan)
+        roll_target = np.where(ok, human_delta_series, np.nan)
         roll_filtered = filter_roll(roll_target, t, mode=roll_filter)
         desired_j5 = np.deg2rad(J5_REFERENCE_DEG + sign * roll_filtered)
     else:
@@ -393,12 +430,12 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
     flex_error = np.abs(flex_h - flex_r)
 
     robot_roll = np.array([robot_hand_roll(shape, model, qi) for qi in poses])
-    roll_ok = ok & np.isfinite(roll["delta_deg"])
+    roll_ok = ok & np.isfinite(human_delta_series)
     roll_summary = None
     roll_error = None
     if roll["valid_frames"] >= 3 and np.any(roll_ok):
         robot_delta = wrap_deg(robot_roll[roll_ok] - robot_roll[0])
-        human_delta = roll["delta_deg"][roll_ok]
+        human_delta = human_delta_series[roll_ok]
         roll_error = np.abs(wrap_deg(robot_delta - human_delta))
         roll_summary = {
             "neutral_deg": roll["neutral_deg"],
@@ -417,6 +454,10 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
     report = {
         **hashes,
         "mapping": "posture_follow",
+        "side": side,
+        "mirror": bool(mirror),
+        "front_flip": bool(front_flip),
+        "elbow_branch": elbow_branch,
         "hints": hint_source,
         "image_size": None if scale is None else [float(x) for x in scale],
         "collision_audit": "moveit" if audit else "skipped",
@@ -478,12 +519,14 @@ def solve(session, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_
 
 
 def run(session, out, *, rate_limit_deg_s=DEFAULT_RATE_DEG_S, prior_weight=DEFAULT_PRIOR_WEIGHT,
-        limits="geometric", hold_j5=False, audit=True, roll_filter=DEFAULT_ROLL_FILTER):
+        limits="geometric", hold_j5=False, audit=True, roll_filter=DEFAULT_ROLL_FILTER,
+        side=None, mirror=False, front_flip=False, elbow_branch="any"):
     session = Path(session).resolve()
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     arrays, report = solve(session, rate_limit_deg_s=rate_limit_deg_s, prior_weight=prior_weight,
-                           limits=limits, hold_j5=hold_j5, audit=audit, roll_filter=roll_filter)
+                           limits=limits, hold_j5=hold_j5, audit=audit, roll_filter=roll_filter,
+                           side=side, mirror=mirror, front_flip=front_flip, elbow_branch=elbow_branch)
     (out / "preview_summary.json").write_text(json.dumps(report, indent=2, allow_nan=False) + "\n")
     np.savez_compressed(out / "local_tcp_preview.npz", **arrays)
     return report
@@ -501,12 +544,22 @@ def main():
                         help="keep J5 at the reference angle instead of following the forearm roll")
     parser.add_argument("--roll-filter", choices=ROLL_FILTER_MODES, default=DEFAULT_ROLL_FILTER,
                         help="J5 forearm-roll smoothing (one_euro default, lowpass = 3 Hz legacy)")
+    parser.add_argument("--side", choices=("right", "left"), default=None,
+                        help="human arm side to read (default: side from position_preview.yaml)")
+    parser.add_argument("--mirror", action="store_true",
+                        help="mirror the human arm left-right for the left-handed robot arm and negate forearm roll")
+    parser.add_argument("--front-flip", action="store_true",
+                        help="turn targets 180 deg about the robot vertical axis (front is opposite current reach)")
+    parser.add_argument("--elbow-branch", choices=("any", "positive", "negative"), default="any",
+                        help="restrict J4 to one side of the straight-elbow pose (negative = left-arm natural flex)")
     parser.add_argument("--no-audit", action="store_true",
                         help="skip the MoveIt state-validity audit (development only)")
     args = parser.parse_args()
     report = run(args.session, args.out or args.session, rate_limit_deg_s=args.rate_limit_deg_s,
                  prior_weight=args.prior_weight, limits=args.limits, hold_j5=args.hold_j5,
-                 audit=not args.no_audit, roll_filter=args.roll_filter)
+                 audit=not args.no_audit, roll_filter=args.roll_filter,
+                 side=args.side, mirror=args.mirror, front_flip=args.front_flip,
+                 elbow_branch=args.elbow_branch)
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 

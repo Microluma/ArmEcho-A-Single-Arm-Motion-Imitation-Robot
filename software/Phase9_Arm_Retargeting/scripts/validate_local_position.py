@@ -74,11 +74,21 @@ def main():
                     help="posture (default, J1-J5) or the legacy TCP-position preview")
     ap.add_argument("--hold-j5", action="store_true",
                     help="posture only: keep J5 at the reference angle instead of following the forearm roll")
+    ap.add_argument("--side", choices=("right", "left"), default=None,
+                    help="posture only: human arm side to read (default: config side)")
+    ap.add_argument("--mirror", action="store_true",
+                    help="posture only: mirror the human arm left-right for the left-handed robot arm")
+    ap.add_argument("--front-flip", action="store_true",
+                    help="posture only: turn targets 180 deg about the robot vertical axis")
+    ap.add_argument("--elbow-branch", choices=("any", "positive", "negative"), default="any",
+                    help="posture only: restrict J4 to one side of the straight-elbow pose")
     args = ap.parse_args()
     session = args.session
     if args.mapping == "posture":
         from posture_follow_preview import run
-        report = run(session, session, hold_j5=args.hold_j5)
+        report = run(session, session, hold_j5=args.hold_j5, side=args.side,
+                     mirror=args.mirror, front_flip=args.front_flip,
+                     elbow_branch=args.elbow_branch)
         print(json.dumps(report, indent=2, ensure_ascii=False))
         return
     cfg, upright = rescale_settings()
