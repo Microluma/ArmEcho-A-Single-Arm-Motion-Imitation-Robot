@@ -2,15 +2,25 @@
 # (Phase 9 RT-06).  Loaded by arm5dof.dynamics and consumed by
 # Phase9_Arm_Retargeting/scripts/simulate_joint_limits.py.
 #
-# Provenance: the PDFs in references/motor_datasheets/ are OUTLINE DRAWINGS
-# only (dimensions); they carry no speed/torque ratings.  Speed ratings below
-# come from the vendor instruction manuals found online (2026-12-22):
-#   DM-J4340-2EC / DM-J4340P-2EC: rated 36 rpm, no-load max 52 rpm, gear 40:1
-#   DM-J4310-2EC:                  rated 120 rpm, no-load max 200 rpm
-# The J4310 gear ratio (10:1) and every acceleration limit are engineering
-# ASSUMPTIONS: the manuals do not state acceleration and the CAD motor-instance
-# -> exact model mapping (799/899) is inferred.  Re-check against nameplates
-# and a physical step test before using these numbers as hard machine limits.
+# Provenance: the three PDFs shipped in references/motor_datasheets/ are
+# OUTLINE DRAWINGS only (checked with pdftotext: dimensions, no speed/torque
+# table).  The ratings below are copied from the vendor manuals, with page and
+# table references:
+#   DM-J4340-2EC  manual V1.0, p.8 特征参数表 (24V column): 36/52 rpm, 9/27 N·m
+#   DM-J4340P-2EC manual V1.1, p.6 Specifications (24V column): 36/56 rpm, 14/40 N·m
+#   DM-J4310-2EC  manual V1.2, p.4 电机参数表 (24V column): 120/200 rpm, 3.5/12.5 N·m
+# Output-side speeds are no_load_speed_rpm * 6 deg/s (hard limit) and
+# rated_speed_rpm * 6 deg/s (continuous).
+#
+# Engineering ASSUMPTIONS (not stated in any datasheet):
+#   * every acceleration_limit_deg_s2 (the manuals list trapezoidal
+#     acceleration support but no numeric acceleration limit);
+#   * the motor-instance -> exact model mapping (899/799/599 -> 4340P/4340/
+#     4310) is inferred from CAD import filenames and housing heights in
+#     references/cad_analysis/机械臂自制_分析报告.md and link_partition.yaml,
+#     not from nameplates.
+# Re-check against nameplates and a physical step test before using these
+# numbers as hard machine limits.
 
 schema: arm5dof.dynamics/1
 robot: arm_5dof
@@ -22,48 +32,79 @@ motors:
     pole_pairs: 14
     rated_speed_rpm: 36
     no_load_speed_rpm: 52
+    rated_torque_nm: 9
+    peak_torque_nm: 27
+    rated_voltage_v: 24
+    rated_phase_current_a: 2.5
+    peak_phase_current_a: 8
     source: vendor_manual
+    source_ref: "DM-J4340-2EC 使用说明书 V1.0, p8 特征参数表 (24V 列)"
+    source_url: "https://damiao.enactic.ai/en/assets/files/dm-j4340-2ec-v1.0-zh-0bb4aee8130412e17b4354e79a67d347.pdf"
   DM-J4340P-2EC:
     gear_ratio: 40
     pole_pairs: 14
     rated_speed_rpm: 36
-    no_load_speed_rpm: 52
-    source: vendor_manual_plus_assumed_model_mapping
+    no_load_speed_rpm: 56
+    rated_torque_nm: 14
+    peak_torque_nm: 40
+    rated_voltage_v: 24
+    rated_phase_current_a: 4.11
+    peak_phase_current_a: 19.85
+    source: vendor_manual_plus_assumed_instance_mapping
+    source_ref: "DM-J4340P-2EC V1.1 User Manual V1.1, p6 Specifications (24V 列)"
+    source_url: "https://cdn.shopify.com/s/files/1/0673/6848/5000/files/DM-J4340P-2EC_V1.1_User_Manual_V1.1.pdf"
   DM-J4310-2EC:
     gear_ratio: 10
     pole_pairs: 14
     rated_speed_rpm: 120
     no_load_speed_rpm: 200
-    source: vendor_manual_plus_assumed_gear_ratio
+    rated_torque_nm: 3.5
+    peak_torque_nm: 12.5
+    rated_voltage_v: 24
+    rated_phase_current_a: 4.9
+    peak_phase_current_a: 16
+    source: vendor_manual_plus_assumed_instance_mapping
+    source_ref: "DM-J4310-2EC 使用说明书 V1.2, p4 电机参数表 (24V 列)"
+    source_url: "http://www.gmaster.wiki/软件组/开发/DM-J4310-2EC%20V1.2减速电机说明书初稿最新.pdf"
 
 joints:
   J1:
     motor: DM-J4340P-2EC
     motor_instance: "899电机-1"
     output_link: link1
+    mapping_source: "cad_inferred"
+    velocity_source: "datasheet"
     acceleration_limit_deg_s2: 1500
-    acceleration_source: assumption
+    acceleration_source: "assumption"
   J2:
     motor: DM-J4340-2EC
     motor_instance: "799电机-1"
     output_link: link2
+    mapping_source: "cad_inferred"
+    velocity_source: "datasheet"
     acceleration_limit_deg_s2: 1500
-    acceleration_source: assumption
+    acceleration_source: "assumption"
   J3:
     motor: DM-J4340P-2EC
     motor_instance: "899电机-2"
     output_link: link3
+    mapping_source: "cad_inferred"
+    velocity_source: "datasheet"
     acceleration_limit_deg_s2: 1500
-    acceleration_source: assumption
+    acceleration_source: "assumption"
   J4:
     motor: DM-J4340-2EC
     motor_instance: "799电机-3"
     output_link: link4
+    mapping_source: "cad_inferred"
+    velocity_source: "datasheet"
     acceleration_limit_deg_s2: 1500
-    acceleration_source: assumption
+    acceleration_source: "assumption"
   J5:
     motor: DM-J4310-2EC
     motor_instance: "599电机-2"
     output_link: link5
+    mapping_source: "cad_inferred"
+    velocity_source: "datasheet"
     acceleration_limit_deg_s2: 3000
-    acceleration_source: assumption
+    acceleration_source: "assumption"
