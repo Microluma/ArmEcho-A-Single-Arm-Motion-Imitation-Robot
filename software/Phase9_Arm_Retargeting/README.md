@@ -13,7 +13,7 @@
 
 2026-12-21 已按本流程用本机录像从原始视频完整复跑一次（提取 → 分析 → MoveIt 校验 → RViz 回放录制）：当时的位置跟随产物归档在 `assets/local_validation_01_gate/position_follow/`；同一会话按默认映射（姿态模仿 J1–J5）重跑的产物在 `assets/local_validation_01_gate/` 根目录，说明见其中的 `report.md`，回放视频 `rviz_local_validation.mp4`。
 
-回归测试（共 51 项：门限/尺寸对照 6、前臂滚转/滤波 9、One-Euro 滤波 5、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4、关节动力学 6；本地素材齐全时 50 passed, 1 skipped，公开仓库/CI 干净检出无忽略素材时 49 passed, 2 skipped）：
+回归测试（共 56 项：门限/尺寸对照 6、前臂滚转/滤波 9、One-Euro 滤波 5、限位配置源 2、门限敏感度 2、流程基准 3、在线安全 5、实时引擎 4、实时节点 5、节拍回放 4、关节动力学 6、延迟补偿 5；本地素材齐全时 55 passed, 1 skipped，公开仓库/CI 干净检出无忽略素材时 54 passed, 2 skipped）：
 
 ```bash
 cd software
@@ -125,6 +125,10 @@ ros2 bag record -s mcap -o /tmp/phase9_capture \
 ## 真人绕臂腕点滤波
 
 对同一批腕点做 3 Hz 因果低通，分原速、半速以及受控遮挡恢复对照原始目标跳变、延迟、跟随误差与自碰撞。[滤波报告与 RViz 并排回放](wrist_filter_report.md)
+
+## 预测/延迟补偿实验（RT-07，默认关闭）
+
+`PostureEngine` 新增 `predict_s`（默认 0.0 = 关闭）、`predict_damping`（0.5）、`predict_tau_s`（0.05 s）、`predict_max_lead_deg`（8°）：在解算结果上加 `lead = predict_s · damping · ṽ`，其中 ṽ 为关节角速度的指数滑动平均；前馈后仍受位置限位与 400°/s 步长窗约束，`predict_s=0` 时与旧输出逐位一致。`realtime_node.py` 新增 `--predict-s/--predict-damping/--predict-tau/--predict-max-lead-deg`，摘要 JSON 记录 `compensation` 段。`evaluate_latency_compensation.py` 在 1,124 个 tracking 帧上以模拟固定管线延迟（24/33.5/50 ms）评估：最佳保守档 `predict_s=0.025, damping=0.5` 的延迟跟踪 RMSE 降约 5%（24 ms：1.74→1.64°；33.5 ms：2.35→2.24°），时移滞后读数 0→−5 ms；代价是步长抖动 P95 5.17→5.46°、加速度 RMS +4%、411 个快速反向窗口峰值误差均值 1.91°/最大 4.61°。更激进档（≥0.05 s 或 damping=1.0）在反转处过冲，24 ms 档误差反而变差 5.7–73%。结论：收益只有约 5%，建议保持默认关闭；实机确认端到端延迟稳定后再按需加 `--predict-s 0.025 --predict-damping 0.5`（偏保守可用 0.015/0.5）。所有候选经 `SafetyChecker` 0 拦截、最小净空 103–105 mm。完整表与复现见 [data/latency_compensation/README.md](data/latency_compensation/README.md)。
 
 ## 关节速度/加速度限与跟踪仿真（RT-06）
 
