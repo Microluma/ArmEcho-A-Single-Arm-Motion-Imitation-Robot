@@ -21,6 +21,8 @@ pre-gate `DiagnosticPreview` behaviour exactly.
 
 from __future__ import annotations
 
+from time import perf_counter
+
 import numpy as np
 
 from human_arm import DiagnosticPreview, measure_arm, normed
@@ -101,7 +103,7 @@ def track_signals(frames, hints, t, image_scale=None, *, side="right", confidenc
                   neutral_frames=NEUTRAL_FRAMES, max_cache_s=MAX_CACHE_S,
                   max_shoulder_rotation_deg=MAX_SHOULDER_DRIFT_DEG,
                   palm_margin=MAX_PALM_DISTANCE, clean_frames=CLEAN_FRAMES,
-                  torso_cache=True, wrist_gate=True):
+                  torso_cache=True, wrist_gate=True, timing=None):
     """Track the wrist displacement through the torso cache and wrist gate.
 
     ``frames`` are the original pose records, ``hints`` are records that may
@@ -109,6 +111,8 @@ def track_signals(frames, hints, t, image_scale=None, *, side="right", confidenc
     Returns a dict of per-frame arrays: signal (N,3, NaN when not tracking),
     status, torso, wrist, segments (N,2,3 direction of upper arm / forearm in
     the torso basis), lengths (N,2, metres) and quality (wrist confidence).
+    When ``timing`` is a list, each frame's gate processing time in seconds is
+    appended to it (measurement only; results are identical either way).
     """
     frames = list(frames)
     hints = list(hints)
@@ -129,8 +133,11 @@ def track_signals(frames, hints, t, image_scale=None, *, side="right", confidenc
     wrist_gate = wrist_gate and has_hand_hints(hints, side)
     clean_after_block = clean_frames
     tracked_wrist = f"{side}_wrist"
+    timed = timing is not None
 
     for i, (frame, hint) in enumerate(zip(frames, hints, strict=True)):
+        if timed:
+            frame_start = perf_counter()
         points = hint["landmarks"]
         wrist = frame["landmarks"].get(tracked_wrist)
         quality[i] = min(wrist["presence"], wrist["visibility"]) if wrist else 0.
@@ -183,6 +190,8 @@ def track_signals(frames, hints, t, image_scale=None, *, side="right", confidenc
         wrist_state.append(wrist_status)
         if target["displacement_m"] is not None:
             signal[i] = target["displacement_m"]
+        if timed:
+            timing.append(perf_counter() - frame_start)
 
     return {
         "signal": signal,
