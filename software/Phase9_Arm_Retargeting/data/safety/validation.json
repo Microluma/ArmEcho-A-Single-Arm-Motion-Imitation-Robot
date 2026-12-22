@@ -44,9 +44,9 @@
     "min_condition": 44.00747692862294,
     "check_timing_ms": {
       "n": 33892,
-      "median_ms": 0.3469555003903224,
-      "p95_ms": 0.37737104976258706,
-      "max_ms": 0.9160360004898394
+      "median_ms": 0.34319549922656734,
+      "p95_ms": 0.3772609998122789,
+      "max_ms": 0.8062369997787755
     },
     "below_1ms": true
   },
@@ -63,22 +63,6 @@
     "recall": 1.0,
     "precision": 0.9867172675521821,
     "false_positive_rate": 0.00035,
-    "min_clearance_of_positives_mm": 0.0
-  },
-  "extra_labels": {
-    "path": "/home/rog/.hermes/cache/scratch/collision_labels_geom.npz",
-    "positives_total": 1686,
-    "negatives_total": 260458,
-    "positives_checked": 1686,
-    "negatives_checked": 20000,
-    "negative_seed": 20261222,
-    "true_positive": 1686,
-    "false_positive": 10,
-    "false_negative": 0,
-    "true_negative": 19990,
-    "recall": 1.0,
-    "precision": 0.9941037735849056,
-    "false_positive_rate": 0.0005,
     "min_clearance_of_positives_mm": 0.0
   }
 }

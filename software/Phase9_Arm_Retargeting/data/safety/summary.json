@@ -1,6 +1,6 @@
 {
   "schema": "phase9.safety_proxy.v1",
-  "urdf_sha256": "34e8e7aa7eabce6f145286f116d406adc608b6004893852aff707cd2c403becd",
+  "urdf_sha256": "6c6f49e0e936fed8ab1d233f1e8e202ee25f26c264e0d7d5d971594432eb8d3a",
   "mesh_sha256": {
     "base_link": "4da11fe6c7793de541ab632ee7a48a249845710aee01677bf43c449b07dc6992",
     "link4": "f3981436b5bf21bb015afc33d1181709a36c43aaa864b396638a97d7e9369dd9",
