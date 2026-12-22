@@ -68,9 +68,10 @@ def test_solve_timing_reproduces_archived_metrics():
         pytest.skip("archived local validation session not present")
     from posture_follow_preview import solve
     timing = {}
-    # The archived preview_summary/npz baseline was generated with the legacy
-    # fixed 3 Hz low-pass; compare against the same filter mode.
+    # The archived preview_summary.json is the 3 Hz low-pass baseline; RT-05 made
+    # One-Euro the default, so reproduce the archive with the legacy filter.
     arrays, report = solve(session, audit=False, timing=timing, roll_filter="lowpass")
+    assert report["j5"]["roll_filter"] == "lowpass"
     assert len(timing["gate_frames"]) == report["frames"]
     assert len(timing["solve_frames"]) == report["frames"]
     for name in ("read_parse", "gate_track", "setup", "targets_neutral", "calibration",

@@ -19,18 +19,21 @@ import argparse
 import json
 from pathlib import Path
 import sys
-from time import perf_counter
 
 import numpy as np
 
 SCRIPTS = Path(__file__).resolve().parent
-if str(SCRIPTS) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS))
+PROJECT = SCRIPTS.parent
+SOFTWARE = PROJECT.parent
+for _entry in (SCRIPTS, SOFTWARE, SOFTWARE / "Phase8_Workspace_Analysis/scripts"):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
 
+from phase9_lib.archive import load_preview_archive  # noqa: E402
+from phase9_lib.metrics import summarize_ms  # noqa: E402
+from phase9_lib.safety import replay_safety  # noqa: E402
 from online_safety import SafetyChecker  # noqa: E402
 
-PROJECT = Path(__file__).resolve().parents[1]
-SOFTWARE = PROJECT.parent
 DEFAULT_SESSION = PROJECT / "assets/local_validation_01_gate"
 DEFAULT_OUT = PROJECT / "data/safety/validation.json"
 CHECK_TIME_S = 0.010
@@ -46,14 +49,6 @@ def densify(t, q):
     dense_t = np.concatenate([*checks, t[-1:]])
     dense_q = np.column_stack([np.interp(dense_t, t, row) for row in q.T])
     return dense_t, dense_q
-
-
-def summarize_ms(values):
-    values = np.asarray(values, dtype=float)
-    if not len(values):
-        return {"n": 0}
-    return {"n": int(len(values)), "median_ms": float(np.median(values)),
-            "p95_ms": float(np.percentile(values, 95)), "max_ms": float(values.max())}
 
 
 def label_stats(checker, q, collision, negative_limit, seed=20261222):
@@ -94,39 +89,24 @@ def audit(session=DEFAULT_SESSION, *, labels=None, negative_limit=20000):
                            "characteristic_length_m": checker.characteristic_length_m,
                            "near_singular_ratio": checker.near_singular_ratio}}
 
-    with np.load(session / "local_tcp_preview.npz") as data:
-        t = data["source_time_s"]
-        q = data["position_preview_rad"]
+    preview = load_preview_archive(session)
+    t, q = preview["source_time_s"], preview["position_preview_rad"]
     dense_t, dense_q = densify(t, q)
-    times_ms = []
-    collisions = limits = steps = near = workspace_unsupported = 0
-    min_clearance = float("inf")
-    min_condition = float("inf")
-    previous = None
-    previous_t = None
-    for i in range(len(dense_q)):
-        started = perf_counter()
-        result = checker.check(dense_q[i], previous, None if previous_t is None else dense_t[i] - previous_t)
-        times_ms.append((perf_counter() - started) * 1000.)
-        collisions += int(result["self_collision"])
-        limits += int(not result["limits_ok"])
-        steps += int(not result["step_ok"])
-        near += int(result["near_singular"])
-        workspace_unsupported += int(result["workspace_support"] is False)
-        min_clearance = min(min_clearance, result["min_clearance_mm"])
-        min_condition = min(min_condition, result["condition"])
-        previous, previous_t = dense_q[i], dense_t[i]
+    replay = replay_safety(checker, dense_q, dense_t, timing=True)
     archived = json.loads((session / "preview_summary.json").read_text())
-    timing = summarize_ms(times_ms)
+    timing = summarize_ms(replay["timing_ms"])
     summary["dense_trajectory"] = {
         "source": str(session), "states": int(len(dense_q)),
         "archived_moveit_dense_collision_states": archived.get("dense_collision_states"),
         "archived_moveit_checked_states": archived.get("full_candidate_checked_states"),
-        "self_collision_states": collisions, "limit_violations": limits,
-        "step_violations": steps, "all_ok": bool(collisions == limits == steps == 0),
-        "matches_archived_moveit": bool(collisions == archived.get("dense_collision_states", -1)),
-        "near_singular_frames": near, "workspace_unsupported_frames": workspace_unsupported,
-        "min_clearance_mm": float(min_clearance), "min_condition": float(min_condition),
+        "self_collision_states": replay["self_collision_states"],
+        "limit_violations": replay["limit_violations"],
+        "step_violations": replay["step_violations"], "all_ok": bool(replay["blocked"] == 0),
+        "matches_archived_moveit": bool(replay["self_collision_states"] == archived.get("dense_collision_states", -1)),
+        "near_singular_frames": replay["near_singular_frames"],
+        "workspace_unsupported_frames": replay["workspace_unsupported_frames"],
+        "min_clearance_mm": replay["min_clearance_mm"],
+        "min_condition": replay["min_condition"],
         "check_timing_ms": timing,
         "below_1ms": bool(timing.get("p95_ms", float("inf")) < 1.0),
     }
