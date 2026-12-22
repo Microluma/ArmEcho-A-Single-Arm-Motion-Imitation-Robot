@@ -13,31 +13,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from human_arm import DiagnosticPreview, EDGES, measure_arm, read_frames
+from phase9_lib.archive import find_hints, read_session, resolve_image_scale as image_scale
 from pose_gate import (CLEAN_FRAMES, MAX_CACHE_S, MAX_PALM_DISTANCE, MAX_SHOULDER_DRIFT_DEG,
-                       has_hand_hints, track_signals)
+                       track_signals)
 
 CONFIDENCE = .60
 ARM = ("right_shoulder", "right_elbow", "right_wrist")
 CUES = {"still": "Still", "lateral": "Right / left", "vertical": "Up / down",
         "depth": "Forward / back", "circles": "Continuous arm circles", "occlusion": "Short occlusion"}
-
-
-def read_session(folder):
-    with (folder / "pose_frames.jsonl").open(encoding="utf-8") as f:
-        frames = list(read_frames(f))
-    meta = json.loads((folder / "capture.json").read_text())
-    t_ms = np.array([frame["source_time_ms"] for frame in frames])
-    np.testing.assert_array_equal(t_ms, meta["frame_time_ms"])
-    t = t_ms / 1000
-    stages = np.full(len(t), "", dtype="<U16")
-    for stage in meta["stages"]:
-        selected = (t >= stage["start_s"]) & (t < stage["end_s"])
-        if np.any(stages[selected] != ""):
-            raise ValueError("Capture stages overlap")
-        stages[selected] = stage["id"]
-    if np.any(stages == ""):
-        raise ValueError("A frame is outside the capture stages")
-    return frames, t, stages
 
 
 def measurements(frames):
@@ -56,66 +39,6 @@ def measurements(frames):
             p = arm["points_body_m"]
             lengths[i] = [np.linalg.norm(p[b] - p[a]) for a, b in zip(ARM[:-1], ARM[1:], strict=True)]
     return signal, lengths, np.array(quality), np.array(status)
-
-
-def find_hints(folder, frames):
-    """Use session-level 2D hand hints when present, else the session frames themselves."""
-    candidate = folder / "hip_recovery/pose_hints.jsonl"
-    if not candidate.is_file():
-        return frames, "session_frames"
-    with candidate.open(encoding="utf-8") as stream:
-        hints = list(read_frames(stream))
-    if len(hints) != len(frames) or any(
-            hint["source_time_ms"] != frame["source_time_ms"]
-            for hint, frame in zip(hints, frames, strict=True)):
-        raise ValueError("pose_hints.jsonl does not match the session frames")
-    return hints, "hip_recovery/pose_hints.jsonl"
-
-
-def archived_image_size(folder):
-    """Frame size recorded in capture.json or preview_summary.json, if valid."""
-    for name in ("capture.json", "preview_summary.json"):
-        path = folder / name
-        if not path.is_file():
-            continue
-        try:
-            value = json.loads(path.read_text()).get("image_size")
-            size = np.asarray(value, dtype=np.float32)
-        except (OSError, ValueError, TypeError, json.JSONDecodeError):
-            continue
-        if size.shape == (2,) and np.isfinite(size).all() and np.all(size > 0):
-            return size
-    return None
-
-
-def image_scale(folder, hints=None):
-    """Capture image size for the 2D palm-overlap test, or None when unavailable.
-
-    Prefer the source video when present, then the size recorded in
-    capture.json / preview_summary.json.  When neither is available and the
-    hints carry 2D hand detail, raise instead of silently disabling the wrist
-    overlap gate and producing a different set of metrics.
-    """
-    folder = Path(folder)
-    video = cv2.VideoCapture(str(folder / "original.avi"))
-    if video.isOpened():
-        scale = np.array([video.get(cv2.CAP_PROP_FRAME_WIDTH), video.get(cv2.CAP_PROP_FRAME_HEIGHT)],
-                         dtype=np.float32)
-        video.release()
-        if np.all(scale > 0):
-            return scale
-    else:
-        video.release()
-    archived = archived_image_size(folder)
-    if archived is not None:
-        return archived
-    if hints is not None and has_hand_hints(hints):
-        raise RuntimeError(
-            f"Cannot determine image size for {folder}: original.avi is missing and "
-            "capture.json/preview_summary.json have no image_size. Restore the video or "
-            "record image_size in capture.json; otherwise the 2D wrist-overlap gate would "
-            "be silently disabled.")
-    return None
 
 
 def find_candidates(t, stages, signal, lengths, status):

@@ -16,9 +16,10 @@ import numpy as np
 import rclpy
 from scipy.spatial.transform import Rotation
 
-from arm5dof.limits import load_limits, simulation_bounds_array
+from arm5dof.limits import simulation_bounds_array
 from collision_filter import live_collisions
 from diagnose_position_preview import error_distribution
+from phase9_lib.limits import simulation_limits_rad
 from plan_grasp_paths import CHECK_ANGLE_DEG, CHECK_TIME_S, active_model, densify
 from solve_position_preview import WORKSPACE, rescale_settings, solve_frame, tcp_position
 from workspace_core import audited_model, evaluate_batch
@@ -37,8 +38,8 @@ def load_wrist(session):
 def offline_path(model, tcp, bounds, cfg, display, t, wrist, status):
     q = np.deg2rad(cfg["reference_q_deg"])
     reference = tcp_position(model, tcp, q)
-    margin = np.deg2rad(load_limits().safety_margin.value)
-    low, high = bounds[:, 0] + margin, bounds[:, 1] - margin
+    limits = simulation_limits_rad()
+    low, high = limits[:, 0], limits[:, 1]
     target = reference + display.inv().apply(wrist * cfg["displacement_scale"])
     poses, held = [], []
     for i, state in enumerate(status):

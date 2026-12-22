@@ -16,11 +16,12 @@ from scipy.optimize import least_squares
 from scipy.spatial.transform import Rotation
 
 from analyze_validation_session import read_session
-from arm5dof.limits import load_limits, simulation_bounds_array
+from arm5dof.limits import simulation_bounds_array
 from arm5dof.se3 import se3_exp
 from collision_filter import live_collisions
 from compare_local_pose_gate import new_signals
 from human_arm import measure_arm, read_frames
+from phase9_lib.limits import simulation_limits_rad
 from plan_grasp_paths import active_model, densify
 from solve_position_preview import WORKSPACE, rescale_settings
 from verify_models import URDF, origin_matrix
@@ -207,8 +208,8 @@ def main():
     reach = np.median([measure_arm(f, "right", cfg["confidence_threshold"])["shoulder_to_wrist_m"]
                        for f in frames[first_slice]], axis=0)
     bounds = simulation_bounds_array()
-    margin = np.deg2rad(load_limits().safety_margin.value)
-    lower, upper = bounds[:, 0] + margin, bounds[:, 1] - margin
+    limits = simulation_limits_rad()
+    lower, upper = limits[:, 0], limits[:, 1]
     old_folder = session / "hip_recovery"
     with np.load(old_folder / "local_tcp_preview.npz") as data:
         old_q, old_goal, old_actual = (data[k] for k in ("position_preview_rad", "target_shoulder_m", "actual_shoulder_m"))
